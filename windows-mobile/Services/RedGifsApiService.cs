@@ -191,7 +191,7 @@ namespace RedViewW10M.Services
             JsonArray arr = JsonUtil.GetArray(root, "niches");
             if (arr == null) return list;
 
-            for (uint i = 0; i < arr.Count; i++)
+            for (int i = 0; i < arr.Count; i++)
             {
                 if (arr[i].ValueType != JsonValueType.Object) continue;
                 JsonObject o = arr[i].GetObject();
@@ -478,7 +478,7 @@ namespace RedViewW10M.Services
             JsonArray gifs = JsonUtil.GetArray(root, "gifs");
             if (gifs == null) return result;
 
-            for (uint i = 0; i < gifs.Count; i++)
+            for (int i = 0; i < gifs.Count; i++)
             {
                 if (gifs[i].ValueType != JsonValueType.Object) continue;
                 GifItem item = ParseSingleGif(gifs[i].GetObject(), avatarMap);
@@ -518,7 +518,7 @@ namespace RedViewW10M.Services
             JsonArray tags = JsonUtil.GetArray(obj, "tags");
             if (tags != null)
             {
-                for (uint i = 0; i < tags.Count; i++)
+                for (int i = 0; i < tags.Count; i++)
                 {
                     if (tags[i].ValueType == JsonValueType.String)
                         g.Tags.Add(tags[i].GetString());

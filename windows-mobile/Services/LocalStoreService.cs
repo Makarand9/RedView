@@ -275,7 +275,7 @@ namespace RedViewW10M.Services
         {
             List<string> list = new List<string>();
             if (arr == null) return list;
-            for (uint i = 0; i < arr.Count; i++)
+            for (int i = 0; i < arr.Count; i++)
             {
                 if (arr[i].ValueType == JsonValueType.String)
                     list.Add(arr[i].GetString());
@@ -301,7 +301,7 @@ namespace RedViewW10M.Services
         {
             List<GifItem> list = new List<GifItem>();
             if (arr == null) return list;
-            for (uint i = 0; i < arr.Count; i++)
+            for (int i = 0; i < arr.Count; i++)
             {
                 if (arr[i].ValueType == JsonValueType.Object)
                     list.Add(GifItem.FromLocalJson(arr[i].GetObject()));

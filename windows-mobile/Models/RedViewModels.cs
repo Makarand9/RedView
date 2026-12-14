@@ -145,7 +145,7 @@ namespace RedViewW10M.Models
             if (obj.ContainsKey("tags") && obj["tags"].ValueType == JsonValueType.Array)
             {
                 JsonArray arr = obj["tags"].GetArray();
-                for (uint i = 0; i < arr.Count; i++)
+                for (int i = 0; i < arr.Count; i++)
                 {
                     if (arr[i].ValueType == JsonValueType.String)
                         g.Tags.Add(arr[i].GetString());
