@@ -687,6 +687,31 @@ namespace RedViewW10M.Services
             return null;
         }
 
+        public async Task<long> GetVideoCacheSizeBytesAsync()
+        {
+            long total = 0;
+            try
+            {
+                IStorageItem item = await ApplicationData.Current.TemporaryFolder.TryGetItemAsync(CacheFolderName);
+                if (item is StorageFolder)
+                {
+                    StorageFolder folder = (StorageFolder)item;
+                    IReadOnlyList<StorageFile> files = await folder.GetFilesAsync();
+                    foreach (StorageFile f in files)
+                    {
+                        try
+                        {
+                            var p = await f.GetBasicPropertiesAsync();
+                            total += (long)p.Size;
+                        }
+                        catch { }
+                    }
+                }
+            }
+            catch { }
+            return total;
+        }
+
         public async Task<long> ClearVideoCacheAsync()
         {
             long freed = 0;

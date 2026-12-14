@@ -27,10 +27,13 @@
 
                     <!-- Transparent-style RedGIFs Metro Wordmark -->
                     <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border x:Name="BrandMarkBorder" Background="#E52D3F" Width="22" Height="20" Margin="0,0,8,0">
-                            <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="10" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Border x:Name="BrandMarkBorder" BorderBrush="#E52D3F" BorderThickness="2" Background="#000000" Width="24" Height="22" Margin="0,0,8,0">
+                            <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="10" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="1,0,0,0" />
                         </Border>
-                        <TextBlock x:Name="BrandWordmarkTxt" Text="redgifs" FontSize="19" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock x:Name="BrandWordmarkTxt" Text="red" FontSize="20" FontWeight="SemiBold" Foreground="#E52D3F" VerticalAlignment="Center" />
+                            <TextBlock x:Name="BrandWordmarkSubTxt" Text="gifs" FontSize="20" FontWeight="Light" Foreground="#FFFFFF" VerticalAlignment="Center" />
+                        </StackPanel>
                     </StackPanel>
 
                     <TextBlock x:Name="FeedCountTxt" Grid.Column="1" Text="" FontSize="10" Foreground="#7A7A86" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,8,0" />
@@ -157,9 +160,26 @@
                         </Button>
 
                         <!-- Orientation Toggle (ALL / VERT / HORIZ) -->
-                        <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,8,0" Click="CycleOrientation_Click">
+                        <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,6,0" Click="CycleOrientation_Click">
                             <Border x:Name="OrientFilterBorder" Background="#121216" BorderBrush="#262630" BorderThickness="1" Padding="8,4">
                                 <TextBlock x:Name="OrientFilterTxt" Text="ALL" FontSize="10" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center" />
+                            </Border>
+                        </Button>
+
+                        <!-- Verified-Only Toggle -->
+                        <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,6,0" Click="ToggleVerifiedOnly_Click">
+                            <Border x:Name="VerifiedFilterBorder" Background="#121216" BorderBrush="#262630" BorderThickness="1" Padding="8,4">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="10" Foreground="#FFFFFF" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                    <TextBlock x:Name="VerifiedFilterTxt" Text="VERIFIED" FontSize="10" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Border>
+                        </Button>
+
+                        <!-- Duration Filter (ANY / <15s / 15-60s / 60s+) -->
+                        <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,8,0" Click="CycleDuration_Click">
+                            <Border x:Name="DurationFilterBorder" Background="#121216" BorderBrush="#262630" BorderThickness="1" Padding="8,4">
+                                <TextBlock x:Name="DurationFilterTxt" Text="ANY LEN" FontSize="10" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center" />
                             </Border>
                         </Button>
 
@@ -173,7 +193,7 @@
         <Grid Grid.Row="1">
             <!-- 1. FEED VIEW -->
             <Grid x:Name="FeedViewContainer" Visibility="Visible">
-                <ScrollViewer x:Name="FeedScrollViewer" VerticalScrollBarVisibility="Auto">
+                <ScrollViewer x:Name="FeedScrollViewer" VerticalScrollBarVisibility="Auto" ViewChanged="FeedScrollViewer_ViewChanged">
                     <StackPanel Margin="2,2,2,16">
                         <!-- Metro Creator Profile Banner (shown when browsing a Creator) -->
                         <Border x:Name="CreatorBannerCard" Background="#0E0E12" BorderBrush="#24242E" BorderThickness="1" Margin="4,4,4,8" Padding="12" Visibility="Collapsed">
@@ -184,7 +204,7 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
 
-                                    <Border x:Name="CreatorBannerAvatar" Grid.Column="0" Width="60" Height="60" Background="#E52D3F" Margin="0,0,12,0" />
+                                    <Border x:Name="CreatorBannerAvatar" Grid.Column="0" Width="62" Height="62" Background="#16161C" BorderBrush="#E52D3F" BorderThickness="1" Margin="0,0,12,0" />
 
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                         <StackPanel Orientation="Horizontal">
@@ -271,6 +291,8 @@
                         </Button>
                     </Grid>
                     <StackPanel x:Name="RecentSearchesPanel" Margin="0,0,0,14" />
+                    <TextBlock Text="POPULAR TAGS" FontSize="10" FontWeight="Bold" Foreground="#8C8C98" Margin="0,4,0,8" />
+                    <StackPanel x:Name="PopularTagsPanel" Margin="0,0,0,12" />
                 </StackPanel>
             </ScrollViewer>
 
@@ -289,6 +311,11 @@
                     </Grid>
                     <ProgressRing x:Name="NichesProgressRing" Width="32" Height="32" IsActive="False" Foreground="#E52D3F" HorizontalAlignment="Center" Margin="0,16" Visibility="Collapsed" />
                     <StackPanel x:Name="NichesListPanel" />
+                    <Button x:Name="LoadMoreNichesBtn" Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Stretch" Margin="0,8,0,4" Visibility="Collapsed" Click="LoadMoreNiches_Click">
+                        <Border Background="#121216" BorderBrush="#262630" BorderThickness="1" Padding="10,10">
+                            <TextBlock x:Name="LoadMoreNichesTxt" Text="LOAD MORE NICHES" FontSize="11" FontWeight="SemiBold" Foreground="#FFFFFF" HorizontalAlignment="Center" />
+                        </Border>
+                    </Button>
                 </StackPanel>
             </ScrollViewer>
 
@@ -307,6 +334,11 @@
                     </Grid>
                     <ProgressRing x:Name="CreatorsProgressRing" Width="32" Height="32" IsActive="False" Foreground="#E52D3F" HorizontalAlignment="Center" Margin="0,16" Visibility="Collapsed" />
                     <StackPanel x:Name="CreatorsListPanel" />
+                    <Button x:Name="LoadMoreCreatorsBtn" Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Stretch" Margin="0,8,0,4" Visibility="Collapsed" Click="LoadMoreCreators_Click">
+                        <Border Background="#121216" BorderBrush="#262630" BorderThickness="1" Padding="10,10">
+                            <TextBlock x:Name="LoadMoreCreatorsTxt" Text="LOAD MORE CREATORS" FontSize="11" FontWeight="SemiBold" Foreground="#FFFFFF" HorizontalAlignment="Center" />
+                        </Border>
+                    </Button>
                 </StackPanel>
             </ScrollViewer>
 
@@ -395,7 +427,7 @@
                         </Button>
                     </Grid>
 
-                    <TextBlock x:Name="SettingsStatusTxt" Text="RedView Metro for Windows 10 Mobile v0.0.3.3" FontSize="11" Foreground="#8C8C98" TextWrapping="Wrap" Margin="0,4,0,0" />
+                    <TextBlock x:Name="SettingsStatusTxt" Text="RedView Metro for Windows 10 Mobile v0.0.5.0" FontSize="11" Foreground="#8C8C98" TextWrapping="Wrap" Margin="0,4,0,0" />
                 </StackPanel>
             </ScrollViewer>
         </Grid>
@@ -470,18 +502,30 @@
                        Foreground="#E52D3F" HorizontalAlignment="Center" VerticalAlignment="Center"
                        Visibility="Collapsed" IsHitTestVisible="False" />
 
-            <!-- Buffering Indicator -->
-            <StackPanel x:Name="PlayerLoadingPanel" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed">
-                <ProgressRing x:Name="PlayerProgressRing" Width="44" Height="44" IsActive="False" Foreground="#E52D3F" />
-                <TextBlock x:Name="PlayerStatusTxt" Text="LOADING CLIP..." FontSize="10" FontWeight="SemiBold" Foreground="#FFFFFF" HorizontalAlignment="Center" Margin="0,8,0,0" />
+            <!-- Buffering / Retry Indicator -->
+            <StackPanel x:Name="PlayerLoadingPanel" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed">
+                <ProgressRing x:Name="PlayerProgressRing" Width="44" Height="44" IsActive="False" Foreground="#E52D3F" IsHitTestVisible="False" />
+                <TextBlock x:Name="PlayerStatusTxt" Text="LOADING CLIP..." FontSize="10" FontWeight="SemiBold" Foreground="#FFFFFF" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="16,8,16,0" IsHitTestVisible="False" />
+                <Button x:Name="PlayerRetryBtn" Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Center" Margin="0,12,0,0" Visibility="Collapsed" Click="PlayerRetry_Click">
+                    <Border Background="#E52D3F" Padding="16,7">
+                        <TextBlock Text="RETRY CLIP" FontSize="10" FontWeight="Bold" Foreground="#FFFFFF" />
+                    </Border>
+                </Button>
             </StackPanel>
 
             <!-- Top Metro Bar -->
-            <Border x:Name="PlayerTopBar" VerticalAlignment="Top" Padding="10,10,10,10" Background="#99000000">
+            <Border x:Name="PlayerTopBar" VerticalAlignment="Top" Padding="10,10,10,18">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#D0000000" Offset="0" />
+                        <GradientStop Color="#00000000" Offset="1" />
+                    </LinearGradientBrush>
+                </Border.Background>
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
@@ -494,13 +538,22 @@
 
                     <TextBlock x:Name="PlayerCounterTxt" Grid.Column="1" Text="1 / 30" FontSize="12" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center" HorizontalAlignment="Center" />
 
-                    <Button Grid.Column="2" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,6,0" Click="PlayerCycleQuality_Click">
-                        <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Padding="10,6">
+                    <Button Grid.Column="2" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,6,0" Click="PlayerToggleAutoScroll_Click">
+                        <Border x:Name="PlayerLoopBorder" Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Padding="8,6">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE8EE;" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="#FFFFFF" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                <TextBlock x:Name="PlayerLoopTxt" Text="LOOP" FontSize="9" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+                    </Button>
+
+                    <Button Grid.Column="3" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,6,0" Click="PlayerCycleQuality_Click">
+                        <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Padding="9,6">
                             <TextBlock x:Name="PlayerQualityTxt" Text="AUTO" FontSize="10" FontWeight="Bold" Foreground="#FFFFFF" />
                         </Border>
                     </Button>
 
-                    <Button Grid.Column="3" Background="Transparent" BorderThickness="0" Padding="0" Click="OpenTagsSheet_Click">
+                    <Button Grid.Column="4" Background="Transparent" BorderThickness="0" Padding="0" Click="OpenTagsSheet_Click">
                         <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="36" Height="34">
                             <TextBlock Text="&#xE8EC;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
@@ -548,16 +601,30 @@
                     </Border>
                 </Button>
 
+                <!-- Copy Clip URL -->
+                <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,8" Click="PlayerCopyLink_Click">
+                    <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="44" Height="38">
+                        <TextBlock Text="&#xE8C8;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </Button>
+
                 <!-- Open on RedGIFs Web -->
                 <Button Background="Transparent" BorderThickness="0" Padding="0" Click="PlayerOpenWeb_Click">
-                    <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="44" Height="40">
-                        <TextBlock Text="&#xE72D;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="44" Height="38">
+                        <TextBlock Text="&#xE72D;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                 </Button>
             </StackPanel>
 
-            <!-- 1:1 RedGIFs Bottom Overlay: Creator + Inline Tags + Play/Pause + Scrub Bar -->
-            <Border x:Name="PlayerBottomBar" VerticalAlignment="Bottom" Background="#BB000000" BorderBrush="#26FFFFFF" BorderThickness="0,1,0,0" Padding="10,8,10,8">
+            <!-- 1:1 RedGIFs Bottom Overlay: Gradient Scrim + Creator + Description + Inline Tags + Scrub Bar -->
+            <Border x:Name="PlayerBottomBar" VerticalAlignment="Bottom" Padding="10,24,10,8">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#00000000" Offset="0" />
+                        <GradientStop Color="#CC000000" Offset="0.45" />
+                        <GradientStop Color="#F0000000" Offset="1" />
+                    </LinearGradientBrush>
+                </Border.Background>
                 <StackPanel>
                     <!-- Creator Row -->
                     <Grid Margin="0,0,0,6">
@@ -569,7 +636,7 @@
 
                         <Button Grid.Column="0" Background="Transparent" BorderThickness="0" Padding="0" Click="PlayerCreator_Click">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Border x:Name="PlayerCreatorAvatar" Width="28" Height="28" Background="#E52D3F" Margin="0,0,8,0" />
+                                <Border x:Name="PlayerCreatorAvatar" Width="30" Height="30" Background="#16161C" BorderBrush="#E52D3F" BorderThickness="1" Margin="0,0,8,0" />
                                 <TextBlock x:Name="PlayerCreatorTxt" Text="@creator" FontSize="14" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center" />
                                 <TextBlock x:Name="PlayerVerifiedIcon" Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="#E52D3F" VerticalAlignment="Center" Margin="5,0,0,0" Visibility="Collapsed" />
                             </StackPanel>
@@ -581,6 +648,9 @@
                             </Border>
                         </Button>
                     </Grid>
+
+                    <!-- Optional Clip Caption / Description (1:1 RedGIFs) -->
+                    <TextBlock x:Name="PlayerDescTxt" Text="" FontSize="11" Foreground="#D8D8E2" MaxLines="1" TextTrimming="CharacterEllipsis" Margin="0,0,54,5" Visibility="Collapsed" />
 
                     <!-- Inline Clickable Tag Chips (1:1 RedGIFs Player) -->
                     <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" HorizontalScrollMode="Enabled" VerticalScrollMode="Disabled" Margin="0,0,0,6">
@@ -601,7 +671,7 @@
                             </Border>
                         </Button>
 
-                        <Slider x:Name="PlayerSeekSlider" Grid.Column="1" Minimum="0" Maximum="100" Value="0" VerticalAlignment="Center"
+                        <Slider x:Name="PlayerSeekSlider" Grid.Column="1" Minimum="0" Maximum="100" Value="0" Foreground="#E52D3F" VerticalAlignment="Center"
                                 ValueChanged="PlayerSeekSlider_ValueChanged" />
 
                         <TextBlock x:Name="PlayerTimeTxt" Grid.Column="2" Text="0:00 / 0:00" FontSize="10" Foreground="#FFFFFF" VerticalAlignment="Center" Margin="8,0,0,0" />

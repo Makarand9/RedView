@@ -5,9 +5,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using RedViewW10M.Models;
 using RedViewW10M.Services;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
 using Windows.Storage.Streams;
 using Windows.System;
+using Windows.Foundation;
 using Windows.UI;
 using Windows.UI.Core;
 using Windows.UI.Xaml;
@@ -33,6 +35,11 @@ namespace RedViewW10M
         // RedGIFs quick filters
         private bool _filterAudioOnly = false;
         private string _filterOrientation = "ALL"; // ALL, VERT, HORIZ
+        private bool _filterVerifiedOnly = false;
+        private string _filterDuration = "ANY"; // ANY, SHORT, MED, LONG
+        private int _nichesPage = 1;
+        private int _creatorsPage = 1;
+        private bool _isLoadingPlayerMore = false;
 
         private List<GifItem> _rawItems = new List<GifItem>();
         private List<GifItem> _currentItems = new List<GifItem>();
@@ -62,6 +69,7 @@ namespace RedViewW10M
         private static readonly string[] LayoutModes = new string[] { "Staggered", "Grid", "List", "Fullscreen" };
         private static readonly string[] QualityModes = new string[] { "Auto", "HD", "SD" };
         private static readonly string[] OrientModes = new string[] { "ALL", "VERT", "HORIZ" };
+        private static readonly string[] DurationModes = new string[] { "ANY", "SHORT", "MED", "LONG" };
 
         private static readonly FontFamily Mdl2Font = new FontFamily("Segoe MDL2 Assets");
 
@@ -168,8 +176,10 @@ namespace RedViewW10M
             TopBarBorder.BorderBrush = _palette.BorderBrush;
             BottomNavBorder.Background = _palette.SurfaceBrush;
             BottomNavBorder.BorderBrush = _palette.BorderBrush;
-            BrandMarkBorder.Background = _palette.AccentBrush;
-            BrandWordmarkTxt.Foreground = _palette.TextPrimaryBrush;
+            BrandMarkBorder.Background = _palette.BackgroundBrush;
+            BrandMarkBorder.BorderBrush = _palette.AccentBrush;
+            BrandWordmarkTxt.Foreground = _palette.AccentBrush;
+            BrandWordmarkSubTxt.Foreground = _palette.TextPrimaryBrush;
             LayoutCycleBorder.Background = _palette.SurfaceBrush;
             LayoutCycleBorder.BorderBrush = _palette.BorderBrush;
             LayoutCycleTxt.Foreground = _palette.TextPrimaryBrush;
@@ -329,6 +339,15 @@ namespace RedViewW10M
             OrientFilterBorder.Background = orientActive ? _palette.AccentBrush : _palette.SurfaceBrush;
             OrientFilterBorder.BorderBrush = orientActive ? _palette.AccentBrush : _palette.BorderBrush;
             OrientFilterTxt.Text = _filterOrientation;
+
+            VerifiedFilterBorder.Background = _filterVerifiedOnly ? _palette.AccentBrush : _palette.SurfaceBrush;
+            VerifiedFilterBorder.BorderBrush = _filterVerifiedOnly ? _palette.AccentBrush : _palette.BorderBrush;
+            VerifiedFilterTxt.Text = _filterVerifiedOnly ? "VERIFIED ON" : "VERIFIED";
+
+            bool durActive = _filterDuration != "ANY";
+            DurationFilterBorder.Background = durActive ? _palette.AccentBrush : _palette.SurfaceBrush;
+            DurationFilterBorder.BorderBrush = durActive ? _palette.AccentBrush : _palette.BorderBrush;
+            DurationFilterTxt.Text = _filterDuration == "SHORT" ? "<15S" : (_filterDuration == "MED" ? "15-60S" : (_filterDuration == "LONG" ? "60S+" : "ANY LEN"));
         }
 
         private static string FormatSortLabel(string order)
@@ -371,6 +390,32 @@ namespace RedViewW10M
             _filterOrientation = OrientModes[(idx + 1) % OrientModes.Length];
             UpdateQuickFilterUI();
             ApplyClientFiltersAndRender();
+        }
+
+        private void ToggleVerifiedOnly_Click(object sender, RoutedEventArgs e)
+        {
+            _filterVerifiedOnly = !_filterVerifiedOnly;
+            UpdateQuickFilterUI();
+            ApplyClientFiltersAndRender();
+        }
+
+        private void CycleDuration_Click(object sender, RoutedEventArgs e)
+        {
+            int idx = Array.IndexOf(DurationModes, _filterDuration);
+            _filterDuration = DurationModes[(idx + 1) % DurationModes.Length];
+            UpdateQuickFilterUI();
+            ApplyClientFiltersAndRender();
+        }
+
+        private void FeedScrollViewer_ViewChanged(object sender, ScrollViewerViewChangedEventArgs e)
+        {
+            if (e.IsIntermediate || _isLoadingFeed || _isPlayerOpen) return;
+            if (LoadMoreBtn.Visibility != Visibility.Visible) return;
+            if (FeedScrollViewer.ScrollableHeight > 200 &&
+                FeedScrollViewer.VerticalOffset >= FeedScrollViewer.ScrollableHeight - 180)
+            {
+                var t = LoadFeedAsync(false);
+            }
         }
 
         private async void LayoutCycle_Click(object sender, RoutedEventArgs e)
@@ -465,6 +510,38 @@ namespace RedViewW10M
             }
         }
 
+        private UIElement BuildTagTileContent(string label, bool active)
+        {
+            string upper = (label ?? string.Empty).ToUpperInvariant();
+            if (upper.StartsWith("#") && upper.Length > 1)
+            {
+                StackPanel sp = new StackPanel { Orientation = Orientation.Horizontal };
+                sp.Children.Add(new TextBlock
+                {
+                    Text = "#",
+                    FontSize = 10,
+                    FontWeight = Windows.UI.Text.FontWeights.Bold,
+                    Foreground = active ? new SolidColorBrush(Colors.White) : _palette.AccentBrush,
+                    Margin = new Thickness(0, 0, 1, 0)
+                });
+                sp.Children.Add(new TextBlock
+                {
+                    Text = upper.Substring(1),
+                    FontSize = 10,
+                    FontWeight = active ? Windows.UI.Text.FontWeights.Bold : Windows.UI.Text.FontWeights.SemiBold,
+                    Foreground = active ? new SolidColorBrush(Colors.White) : _palette.TextPrimaryBrush
+                });
+                return sp;
+            }
+            return new TextBlock
+            {
+                Text = upper,
+                FontSize = 10,
+                FontWeight = active ? Windows.UI.Text.FontWeights.Bold : Windows.UI.Text.FontWeights.SemiBold,
+                Foreground = active ? new SolidColorBrush(Colors.White) : _palette.TextPrimaryBrush
+            };
+        }
+
         private Button MakeTagStripTile(string label, bool active, Action onClick)
         {
             Button btn = new Button
@@ -479,13 +556,7 @@ namespace RedViewW10M
                     BorderBrush = active ? _palette.AccentBrush : _palette.BorderBrush,
                     BorderThickness = new Thickness(1),
                     Padding = new Thickness(8, 4, 8, 4),
-                    Child = new TextBlock
-                    {
-                        Text = label.ToUpperInvariant(),
-                        FontSize = 10,
-                        FontWeight = active ? Windows.UI.Text.FontWeights.Bold : Windows.UI.Text.FontWeights.SemiBold,
-                        Foreground = active ? new SolidColorBrush(Colors.White) : _palette.TextPrimaryBrush
-                    }
+                    Child = BuildTagTileContent(label, active)
                 }
             };
             btn.Click += (s, e) => onClick();
@@ -743,8 +814,12 @@ namespace RedViewW10M
             foreach (GifItem g in _rawItems)
             {
                 if (_filterAudioOnly && !g.HasAudio) continue;
+                if (_filterVerifiedOnly && !g.Verified) continue;
                 if (_filterOrientation == "VERT" && g.Width > g.Height) continue;
                 if (_filterOrientation == "HORIZ" && g.Height > g.Width) continue;
+                if (_filterDuration == "SHORT" && g.Duration >= 15.0) continue;
+                if (_filterDuration == "MED" && (g.Duration < 15.0 || g.Duration > 60.0)) continue;
+                if (_filterDuration == "LONG" && g.Duration <= 60.0) continue;
                 _currentItems.Add(g);
             }
 
@@ -917,12 +992,21 @@ namespace RedViewW10M
                 mediaBox.Children.Add(favTag);
             }
 
-            // Bottom Metro info scrim: @creator | likes + duration
+            // Bottom RedGIFs x Metro smooth gradient scrim: @creator | duration
+            LinearGradientBrush scrimBrush = new LinearGradientBrush
+            {
+                StartPoint = new Point(0.5, 0),
+                EndPoint = new Point(0.5, 1)
+            };
+            scrimBrush.GradientStops.Add(new GradientStop { Color = Color.FromArgb(0, 0, 0, 0), Offset = 0.0 });
+            scrimBrush.GradientStops.Add(new GradientStop { Color = Color.FromArgb(150, 0, 0, 0), Offset = 0.55 });
+            scrimBrush.GradientStops.Add(new GradientStop { Color = Color.FromArgb(225, 0, 0, 0), Offset = 1.0 });
+
             Border scrim = new Border
             {
-                Background = new SolidColorBrush(Color.FromArgb(185, 0, 0, 0)),
+                Background = scrimBrush,
                 VerticalAlignment = VerticalAlignment.Bottom,
-                Padding = new Thickness(6, 4, 6, 4)
+                Padding = new Thickness(6, 14, 6, 5)
             };
             Grid scrimGrid = new Grid();
             scrimGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -1260,7 +1344,20 @@ namespace RedViewW10M
             PlayerViewsCountTxt.Text = GifItem.FormatCount(item.Views);
             UpdatePlayerActionButtons(item);
 
-            // Populate inline clickable tags right in the bottom player bar
+            // Populate optional clip caption (1 line, RedGIFs philosophy)
+            string caption = (item.Description ?? string.Empty).Replace("\r", " ").Replace("\n", " ").Trim();
+            if (!string.IsNullOrEmpty(caption))
+            {
+                PlayerDescTxt.Text = caption;
+                PlayerDescTxt.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                PlayerDescTxt.Text = string.Empty;
+                PlayerDescTxt.Visibility = Visibility.Collapsed;
+            }
+
+            // Populate inline clickable tags right in the bottom player bar (crimson # + Metro tile)
             PlayerInlineTagsPanel.Children.Clear();
             if (item.Tags != null)
             {
@@ -1268,6 +1365,21 @@ namespace RedViewW10M
                 for (int t = 0; t < maxInline; t++)
                 {
                     string tag = item.Tags[t];
+                    StackPanel tagRow = new StackPanel { Orientation = Orientation.Horizontal };
+                    tagRow.Children.Add(new TextBlock
+                    {
+                        Text = "#",
+                        FontSize = 10,
+                        FontWeight = Windows.UI.Text.FontWeights.Bold,
+                        Foreground = _palette.AccentBrush,
+                        Margin = new Thickness(0, 0, 1, 0)
+                    });
+                    tagRow.Children.Add(new TextBlock
+                    {
+                        Text = tag,
+                        FontSize = 10,
+                        Foreground = new SolidColorBrush(Colors.White)
+                    });
                     Button tb = new Button
                     {
                         Background = new SolidColorBrush(Colors.Transparent),
@@ -1276,9 +1388,11 @@ namespace RedViewW10M
                         Margin = new Thickness(0, 0, 5, 0),
                         Content = new Border
                         {
-                            Background = new SolidColorBrush(Color.FromArgb(90, 255, 255, 255)),
+                            Background = new SolidColorBrush(Color.FromArgb(145, 10, 10, 14)),
+                            BorderBrush = new SolidColorBrush(Color.FromArgb(120, 229, 45, 63)),
+                            BorderThickness = new Thickness(1),
                             Padding = new Thickness(7, 2, 7, 2),
-                            Child = new TextBlock { Text = "#" + tag, FontSize = 10, Foreground = new SolidColorBrush(Colors.White) }
+                            Child = tagRow
                         }
                     };
                     string capturedTag = tag;
@@ -1310,6 +1424,7 @@ namespace RedViewW10M
 
             PlayerLoadingPanel.Visibility = Visibility.Visible;
             PlayerProgressRing.IsActive = true;
+            PlayerRetryBtn.Visibility = Visibility.Collapsed;
             PlayerStatusTxt.Text = "LOADING " + _activePlaybackQuality.ToUpperInvariant() + " CLIP...";
 
             _store.RecordWatch(item);
@@ -1363,6 +1478,11 @@ namespace RedViewW10M
                         catch { }
                     });
                 }
+
+                if (_playerIndex >= _playerItems.Count - 3)
+                {
+                    var moreTask = LoadMoreForPlayerAsync();
+                }
             }
             catch (OperationCanceledException)
             {
@@ -1389,6 +1509,43 @@ namespace RedViewW10M
 
             PlayerMuteIcon.Text = _isMuted ? "\uE74F" : "\uE767";
             PlayerMuteBorder.Opacity = item.HasAudio ? 1.0 : 0.45;
+
+            bool autoScroll = _store.Data.Settings.AutoScroll;
+            PlayerLoopTxt.Text = autoScroll ? "AUTO" : "LOOP";
+            PlayerLoopBorder.Background = autoScroll ? _palette.AccentBrush : new SolidColorBrush(Color.FromArgb(170, 0, 0, 0));
+        }
+
+        private async Task LoadMoreForPlayerAsync()
+        {
+            if (_isLoadingPlayerMore || _isLoadingFeed || !_isPlayerOpen) return;
+            if (_contextMode == "None" && (_activePivot == "Saved" || _activePivot == "History")) return;
+            if (_currentPage >= 100) return;
+
+            _isLoadingPlayerMore = true;
+            try
+            {
+                int beforeCount = _currentItems.Count;
+                await LoadFeedAsync(false);
+                if (_isPlayerOpen && _currentItems.Count > beforeCount)
+                {
+                    HashSet<string> existing = new HashSet<string>(_playerItems.Select(x => x.Id), StringComparer.OrdinalIgnoreCase);
+                    for (int i = beforeCount; i < _currentItems.Count; i++)
+                    {
+                        GifItem added = _currentItems[i];
+                        if (!existing.Contains(added.Id))
+                        {
+                            existing.Add(added.Id);
+                            _playerItems.Add(added);
+                        }
+                    }
+                    PlayerCounterTxt.Text = (_playerIndex + 1) + " / " + _playerItems.Count;
+                }
+            }
+            catch { }
+            finally
+            {
+                _isLoadingPlayerMore = false;
+            }
         }
 
         private void PlayerMedia_MediaOpened(object sender, RoutedEventArgs e)
@@ -1441,8 +1598,9 @@ namespace RedViewW10M
 
             PlayerLoadingPanel.Visibility = Visibility.Visible;
             PlayerProgressRing.IsActive = false;
+            PlayerRetryBtn.Visibility = Visibility.Visible;
             string detail = (e != null && !string.IsNullOrEmpty(e.ErrorMessage)) ? e.ErrorMessage : "";
-            PlayerStatusTxt.Text = string.IsNullOrEmpty(detail) ? "PLAYBACK FAILED — SWIPE NEXT" : ("PLAYBACK FAILED (" + detail + ")");
+            PlayerStatusTxt.Text = string.IsNullOrEmpty(detail) ? "PLAYBACK FAILED" : ("PLAYBACK FAILED (" + detail + ")");
         }
 
         private void PlayerTimer_Tick(object sender, object e)
@@ -1591,6 +1749,38 @@ namespace RedViewW10M
             await _store.SaveAsync();
             ShowToast("Quality: " + s.VideoQuality);
             await PlayIndexAsync(_playerIndex);
+        }
+
+        private async void PlayerRetry_Click(object sender, RoutedEventArgs e)
+        {
+            if (_playerIndex < 0 || _playerIndex >= _playerItems.Count) return;
+            await PlayIndexAsync(_playerIndex);
+        }
+
+        private async void PlayerToggleAutoScroll_Click(object sender, RoutedEventArgs e)
+        {
+            _store.Data.Settings.AutoScroll = !_store.Data.Settings.AutoScroll;
+            await _store.SaveAsync();
+            PlayerMedia.IsLooping = !_store.Data.Settings.AutoScroll;
+            if (_playerIndex >= 0 && _playerIndex < _playerItems.Count)
+                UpdatePlayerActionButtons(_playerItems[_playerIndex]);
+            ShowToast(_store.Data.Settings.AutoScroll ? "Auto-scroll ON" : "Loop current clip ON");
+        }
+
+        private void PlayerCopyLink_Click(object sender, RoutedEventArgs e)
+        {
+            if (_playerIndex < 0 || _playerIndex >= _playerItems.Count) return;
+            try
+            {
+                DataPackage dp = new DataPackage();
+                dp.SetText(_playerItems[_playerIndex].WebUrl);
+                Clipboard.SetContent(dp);
+                ShowToast("Link copied to clipboard");
+            }
+            catch
+            {
+                ShowToast("Could not copy link");
+            }
         }
 
         private async void PlayerOpenWeb_Click(object sender, RoutedEventArgs e)
@@ -1752,22 +1942,82 @@ namespace RedViewW10M
                 btn.Click += async (s, e) => await OpenSearchAsync(captured);
                 RecentSearchesPanel.Children.Add(btn);
             }
+            RenderPopularTags();
+        }
+
+        private void RenderPopularTags()
+        {
+            PopularTagsPanel.Children.Clear();
+            List<string> tags = new List<string>();
+            if (_rawItems.Count > 0)
+            {
+                Dictionary<string, int> counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                foreach (GifItem g in _rawItems)
+                {
+                    if (g.Tags == null) continue;
+                    foreach (string t in g.Tags)
+                    {
+                        if (string.IsNullOrWhiteSpace(t)) continue;
+                        string k = t.Trim();
+                        counts[k] = counts.ContainsKey(k) ? counts[k] + 1 : 1;
+                    }
+                }
+                tags.AddRange(counts.OrderByDescending(kv => kv.Value).Select(kv => kv.Key).Take(12));
+            }
+            if (tags.Count < 8)
+            {
+                string[] defaults = new string[] { "amateur", "vertical", "sound", "verified", "trending", "hd", "solo", "dance", "pov", "cosplay" };
+                foreach (string d in defaults)
+                {
+                    if (!tags.Contains(d, StringComparer.OrdinalIgnoreCase)) tags.Add(d);
+                }
+            }
+
+            StackPanel row = null;
+            for (int i = 0; i < tags.Count; i++)
+            {
+                if (i % 3 == 0)
+                {
+                    row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
+                    PopularTagsPanel.Children.Add(row);
+                }
+                string captured = tags[i];
+                Button b = MakeTagStripTile("#" + captured, false, async () => await OpenSearchAsync(captured));
+                row.Children.Add(b);
+            }
         }
 
         // ==================== NICHES DIRECTORY ====================
         private async void RefreshNiches_Click(object sender, RoutedEventArgs e)
         {
-            await LoadNichesAsync();
+            await LoadNichesAsync(true);
         }
 
-        private async Task LoadNichesAsync()
+        private async void LoadMoreNiches_Click(object sender, RoutedEventArgs e)
         {
-            NichesListPanel.Children.Clear();
-            NichesProgressRing.Visibility = Visibility.Visible;
-            NichesProgressRing.IsActive = true;
+            await LoadNichesAsync(false);
+        }
+
+        private async Task LoadNichesAsync(bool reset = true)
+        {
+            if (reset)
+            {
+                _nichesPage = 1;
+                NichesListPanel.Children.Clear();
+                LoadMoreNichesBtn.Visibility = Visibility.Collapsed;
+                NichesProgressRing.Visibility = Visibility.Visible;
+                NichesProgressRing.IsActive = true;
+            }
+            else
+            {
+                _nichesPage++;
+                LoadMoreNichesTxt.Text = "LOADING...";
+            }
             try
             {
-                List<NicheItem> niches = await _api.GetNichesAsync(1, 30);
+                List<NicheItem> niches = await _api.GetNichesAsync(_nichesPage, 30);
+                LoadMoreNichesBtn.Visibility = (niches.Count >= 15 && _nichesPage < 20) ? Visibility.Visible : Visibility.Collapsed;
+                LoadMoreNichesTxt.Text = "LOAD MORE NICHES";
                 NichesProgressRing.IsActive = false;
                 NichesProgressRing.Visibility = Visibility.Collapsed;
 
@@ -1847,17 +2097,34 @@ namespace RedViewW10M
         // ==================== CREATORS DIRECTORY ====================
         private async void RefreshCreators_Click(object sender, RoutedEventArgs e)
         {
-            await LoadCreatorsAsync();
+            await LoadCreatorsAsync(true);
         }
 
-        private async Task LoadCreatorsAsync()
+        private async void LoadMoreCreators_Click(object sender, RoutedEventArgs e)
         {
-            CreatorsListPanel.Children.Clear();
-            CreatorsProgressRing.Visibility = Visibility.Visible;
-            CreatorsProgressRing.IsActive = true;
+            await LoadCreatorsAsync(false);
+        }
+
+        private async Task LoadCreatorsAsync(bool reset = true)
+        {
+            if (reset)
+            {
+                _creatorsPage = 1;
+                CreatorsListPanel.Children.Clear();
+                LoadMoreCreatorsBtn.Visibility = Visibility.Collapsed;
+                CreatorsProgressRing.Visibility = Visibility.Visible;
+                CreatorsProgressRing.IsActive = true;
+            }
+            else
+            {
+                _creatorsPage++;
+                LoadMoreCreatorsTxt.Text = "LOADING...";
+            }
             try
             {
-                List<CreatorProfile> creators = await _api.GetTrendingCreatorsAsync(1, 30);
+                List<CreatorProfile> creators = await _api.GetTrendingCreatorsAsync(_creatorsPage, 30);
+                LoadMoreCreatorsBtn.Visibility = (creators.Count >= 10 && _creatorsPage < 20) ? Visibility.Visible : Visibility.Collapsed;
+                LoadMoreCreatorsTxt.Text = "LOAD MORE CREATORS";
                 CreatorsProgressRing.IsActive = false;
                 CreatorsProgressRing.Visibility = Visibility.Collapsed;
 
@@ -2060,6 +2327,7 @@ namespace RedViewW10M
             StartMutedToggle.IsOn = s.StartMuted;
             RandomizeFavsToggle.IsOn = s.RandomizeFavorites;
             ApiUrlBox.Text = s.ApiBaseUrl;
+            RefreshCacheSizeLabelAsync();
             _suppressToggleEvents = false;
 
             ThemeButtonsPanel.Children.Clear();
@@ -2266,12 +2534,20 @@ namespace RedViewW10M
             ShowToast(msg);
         }
 
+        private async void RefreshCacheSizeLabelAsync()
+        {
+            long bytes = await _api.GetVideoCacheSizeBytesAsync();
+            double mb = bytes / (1024.0 * 1024.0);
+            ClearCacheTxt.Text = "CLEAR VIDEO CACHE (" + mb.ToString("0.0") + " MB)";
+        }
+
         private async void ClearCache_Click(object sender, RoutedEventArgs e)
         {
             long freed = await _api.ClearVideoCacheAsync();
             double mb = freed / (1024.0 * 1024.0);
             string msg = "Cleared " + mb.ToString("0.0") + " MB of cached video";
             SettingsStatusTxt.Text = msg;
+            ClearCacheTxt.Text = "CLEAR VIDEO CACHE (0.0 MB)";
             ShowToast(msg);
         }
 
