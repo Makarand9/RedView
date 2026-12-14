@@ -58,7 +58,7 @@ namespace RedViewW10M
         private DispatcherTimer _toastTimer;
         private DispatcherTimer _heartFlashTimer;
 
-        private static readonly string[] SortOrders = new string[] { "trending", "latest", "top7", "top28", "best" };
+        private static readonly string[] SortOrders = new string[] { "trending", "latest", "top7", "top28", "top" };
         private static readonly string[] LayoutModes = new string[] { "Staggered", "Grid", "List", "Fullscreen" };
         private static readonly string[] QualityModes = new string[] { "Auto", "HD", "SD" };
         private static readonly string[] OrientModes = new string[] { "ALL", "VERT", "HORIZ" };
@@ -337,7 +337,8 @@ namespace RedViewW10M
                 case "latest": return "LATEST";
                 case "top7": return "TOP 7D";
                 case "top28": return "TOP 28D";
-                case "best": return "BEST";
+                case "top":
+                case "best": return "TOP ALL";
                 default: return "TRENDING";
             }
         }
@@ -708,7 +709,7 @@ namespace RedViewW10M
                 RebuildTrendingTagStrip();
                 ApplyClientFiltersAndRender();
 
-                bool canLoadMore = !(_contextMode == "None" && _activePivot == "Saved") && fetched.Count >= 10;
+                bool canLoadMore = !(_contextMode == "None" && _activePivot == "Saved") && fetched.Count >= 10 && _currentPage < 100;
                 LoadMoreBtn.Visibility = (canLoadMore && _currentItems.Count > 0) ? Visibility.Visible : Visibility.Collapsed;
                 LoadMoreTxt.Text = "LOAD MORE CLIPS";
 

@@ -125,7 +125,19 @@ namespace RedViewW10M.Services
                         string body = await resp.Content.ReadAsStringAsync();
                         if (!resp.IsSuccessStatusCode)
                         {
-                            throw new Exception("API error " + (int)resp.StatusCode);
+                            string detail = "";
+                            JsonObject errRoot;
+                            if (JsonObject.TryParse(body, out errRoot))
+                            {
+                                JsonObject errObj = JsonUtil.GetObject(errRoot, "error");
+                                if (errObj != null)
+                                {
+                                    string code = JsonUtil.GetString(errObj, "code");
+                                    string msg = JsonUtil.GetString(errObj, "message");
+                                    detail = (!string.IsNullOrEmpty(code) ? code + ": " : "") + msg;
+                                }
+                            }
+                            throw new Exception("API error " + (int)resp.StatusCode + (string.IsNullOrEmpty(detail) ? "" : " (" + detail + ")"));
                         }
                         JsonObject root;
                         if (!JsonObject.TryParse(body, out root))
@@ -139,30 +151,79 @@ namespace RedViewW10M.Services
             throw new Exception("Authentication expired.");
         }
 
+        private static int ClampPage(int page) { return page < 1 ? 1 : (page > 100 ? 100 : page); }
+        private static int ClampCount(int count) { return count < 1 ? 1 : (count > 100 ? 100 : count); }
+
         public async Task<List<GifItem>> GetGlobalFeedAsync(string order, int page, int count = 30)
         {
+            int p = ClampPage(page);
+            int c = ClampCount(count);
             string ord = MapOrder(order);
-            string path = "/gifs/search?order=" + Uri.EscapeDataString(ord) + "&count=" + count + "&page=" + page;
-            JsonObject root = await GetJsonAsync(path);
-            return ParseGifList(root);
+            try
+            {
+                string path = "/gifs/search?order=" + Uri.EscapeDataString(ord) + "&count=" + c + "&page=" + p;
+                JsonObject root = await GetJsonAsync(path);
+                return ParseGifList(root);
+            }
+            catch (Exception ex)
+            {
+                if (ord != "trending" && ex.Message.IndexOf("400", StringComparison.Ordinal) >= 0)
+                {
+                    JsonObject root = await GetJsonAsync("/gifs/search?order=trending&count=" + c + "&page=" + p);
+                    return ParseGifList(root);
+                }
+                throw;
+            }
         }
 
         public async Task<List<GifItem>> SearchGifsAsync(string query, string order, int page, int count = 30)
         {
+            if (string.IsNullOrWhiteSpace(query)) return await GetGlobalFeedAsync(order, page, count);
+            int p = ClampPage(page);
+            int c = ClampCount(count);
             string ord = MapOrder(order);
-            string path = "/gifs/search?search_text=" + Uri.EscapeDataString(query ?? "") +
-                          "&order=" + Uri.EscapeDataString(ord) + "&count=" + count + "&page=" + page;
-            JsonObject root = await GetJsonAsync(path);
-            return ParseGifList(root);
+            try
+            {
+                string path = "/gifs/search?search_text=" + Uri.EscapeDataString(query.Trim()) +
+                              "&order=" + Uri.EscapeDataString(ord) + "&count=" + c + "&page=" + p;
+                JsonObject root = await GetJsonAsync(path);
+                return ParseGifList(root);
+            }
+            catch (Exception ex)
+            {
+                if (ord != "trending" && ex.Message.IndexOf("400", StringComparison.Ordinal) >= 0)
+                {
+                    string path = "/gifs/search?search_text=" + Uri.EscapeDataString(query.Trim()) +
+                                  "&order=trending&count=" + c + "&page=" + p;
+                    JsonObject root = await GetJsonAsync(path);
+                    return ParseGifList(root);
+                }
+                throw;
+            }
         }
 
         public async Task<List<GifItem>> GetCreatorGifsAsync(string userName, string order, int page, int count = 30)
         {
-            string ord = string.Equals(order, "latest", StringComparison.OrdinalIgnoreCase) ? "new" : MapOrder(order);
-            string path = "/users/" + Uri.EscapeDataString(userName ?? "") + "/search?order=" +
-                          Uri.EscapeDataString(ord) + "&count=" + count + "&page=" + page;
-            JsonObject root = await GetJsonAsync(path);
-            return ParseGifList(root);
+            int p = ClampPage(page);
+            int c = ClampCount(count);
+            string ord = MapCreatorOrder(order);
+            try
+            {
+                string path = "/users/" + Uri.EscapeDataString((userName ?? "").Trim()) + "/search?order=" +
+                              Uri.EscapeDataString(ord) + "&count=" + c + "&page=" + p;
+                JsonObject root = await GetJsonAsync(path);
+                return ParseGifList(root);
+            }
+            catch (Exception ex)
+            {
+                if (ord != "new" && ex.Message.IndexOf("400", StringComparison.Ordinal) >= 0)
+                {
+                    string path = "/users/" + Uri.EscapeDataString((userName ?? "").Trim()) + "/search?order=new&count=" + c + "&page=" + p;
+                    JsonObject root = await GetJsonAsync(path);
+                    return ParseGifList(root);
+                }
+                throw;
+            }
         }
 
         public async Task<CreatorProfile> GetCreatorProfileAsync(string userName)
@@ -245,7 +306,20 @@ namespace RedViewW10M.Services
         public async Task<List<NicheItem>> GetNichesAsync(int page = 1, int count = 30)
         {
             List<NicheItem> list = new List<NicheItem>();
-            JsonObject root = await GetJsonAsync("/niches?count=" + count + "&page=" + page);
+            int p = ClampPage(page);
+            int c = ClampCount(count);
+            JsonObject root;
+            try
+            {
+                root = await GetJsonAsync("/niches?count=" + c + "&page=" + p);
+            }
+            catch (Exception ex)
+            {
+                if (ex.Message.IndexOf("400", StringComparison.Ordinal) >= 0)
+                    root = await GetJsonAsync("/niches");
+                else
+                    throw;
+            }
             JsonArray arr = JsonUtil.GetArray(root, "niches");
             if (arr == null) return list;
 
@@ -267,11 +341,26 @@ namespace RedViewW10M.Services
 
         public async Task<List<GifItem>> GetNicheGifsAsync(string nicheId, string order, int page, int count = 30)
         {
+            int p = ClampPage(page);
+            int c = ClampCount(count);
             string ord = MapOrder(order);
-            string path = "/niches/" + Uri.EscapeDataString(nicheId ?? "") + "/gifs?order=" +
-                          Uri.EscapeDataString(ord) + "&count=" + count + "&page=" + page;
-            JsonObject root = await GetJsonAsync(path);
-            return ParseGifList(root);
+            try
+            {
+                string path = "/niches/" + Uri.EscapeDataString(nicheId ?? "") + "/gifs?order=" +
+                              Uri.EscapeDataString(ord) + "&count=" + c + "&page=" + p;
+                JsonObject root = await GetJsonAsync(path);
+                return ParseGifList(root);
+            }
+            catch (Exception ex)
+            {
+                if (ord != "trending" && ex.Message.IndexOf("400", StringComparison.Ordinal) >= 0)
+                {
+                    string path = "/niches/" + Uri.EscapeDataString(nicheId ?? "") + "/gifs?order=trending&count=" + c + "&page=" + p;
+                    JsonObject root = await GetJsonAsync(path);
+                    return ParseGifList(root);
+                }
+                throw;
+            }
         }
 
         public async Task<GifItem> GetGifByIdAsync(string gifId)
@@ -685,9 +774,21 @@ namespace RedViewW10M.Services
         {
             if (string.IsNullOrWhiteSpace(order)) return "trending";
             string lower = order.Trim().ToLowerInvariant();
-            if (lower == "trending" || lower == "latest" || lower == "new" || lower == "top7" || lower == "top28" || lower == "best")
+            if (lower == "best") return "top";
+            if (lower == "new") return "latest";
+            if (lower == "trending" || lower == "latest" || lower == "top" || lower == "top7" || lower == "top28")
                 return lower;
             return "trending";
+        }
+
+        private static string MapCreatorOrder(string order)
+        {
+            if (string.IsNullOrWhiteSpace(order)) return "new";
+            string lower = order.Trim().ToLowerInvariant();
+            if (lower == "latest" || lower == "new") return "new";
+            if (lower == "top" || lower == "top7" || lower == "top28" || lower == "best") return "top";
+            if (lower == "trending") return "trending";
+            return "new";
         }
 
         private static string SanitizeFileName(string id)
