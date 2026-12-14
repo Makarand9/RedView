@@ -123,7 +123,7 @@ namespace RedViewW10M.Services
                         Background = Hex(0x00, 0x00, 0x00),
                         Surface = Hex(0x10, 0x10, 0x13),
                         SurfaceAlt = Hex(0x1C, 0x1C, 0x22),
-                        Accent = Hex(0xE5, 0x39, 0x35),
+                        Accent = Hex(0xE5, 0x2D, 0x3F),
                         TextPrimary = Hex(0xFF, 0xFF, 0xFF),
                         TextSecondary = Hex(0x9E, 0x9E, 0xAA),
                         BorderColor = Hex(0x26, 0x26, 0x2E),

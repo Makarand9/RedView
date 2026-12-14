@@ -25,9 +25,8 @@ namespace RedViewW10M
         private readonly RedGifsApiService _api = new RedGifsApiService();
 
         private ThemePalette _palette = ThemeService.GetPalette("AMOLED");
-        private string _activeNav = "Feed"; // Feed, Explore, History, Settings
-        private string _activeFeedTab = "Global"; // Global, Subscriptions, Favorites
-        private string _contextMode = "None"; // None, Search, Creator, Niche
+        private string _activePivot = "ForYou"; // ForYou, Following, Niches, Creators, Saved, History, Settings, Search
+        private string _contextMode = "None";   // None, Search, Creator, Niche
         private string _contextValue = "";
         private string _contextTitle = "";
 
@@ -83,23 +82,29 @@ namespace RedViewW10M
             _api.ApiBaseUrl = _store.Data.Settings.ApiBaseUrl;
             _api.CacheLimitMb = _store.Data.Settings.CacheLimitMb;
             _isMuted = _store.Data.Settings.StartMuted;
-            _activeFeedTab = _store.Data.Settings.DefaultFeed;
-            if (_activeFeedTab != "Global" && _activeFeedTab != "Subscriptions" && _activeFeedTab != "Favorites")
-                _activeFeedTab = "Global";
+
+            string defFeed = _store.Data.Settings.DefaultFeed;
+            if (defFeed == "Subscriptions") _activePivot = "Following";
+            else if (defFeed == "Favorites") _activePivot = "Saved";
+            else _activePivot = "ForYou";
 
             ApplyTheme(_store.Data.Settings.Theme);
             UpdateTopControlsUI();
             BuildSettingsUI();
-            SwitchBottomNav("Feed");
-            await LoadFeedAsync(true);
+            await SwitchPivotAsync(_activePivot, true);
         }
 
         private void MainPage_SizeChanged(object sender, SizeChangedEventArgs e)
         {
-            if (_isInitialized && _activeNav == "Feed" && !_isPlayerOpen && _currentItems.Count > 0)
+            if (_isInitialized && IsFeedPivot(_activePivot) && !_isPlayerOpen && _currentItems.Count > 0)
             {
                 RenderFeedItems();
             }
+        }
+
+        private static bool IsFeedPivot(string p)
+        {
+            return p == "ForYou" || p == "Following" || p == "Saved";
         }
 
         private void OnBackRequested(object sender, BackRequestedEventArgs e)
@@ -118,145 +123,169 @@ namespace RedViewW10M
             }
             if (_contextMode != "None")
             {
-                ExitContextMode();
+                var t = ExitContextAndReloadAsync();
                 e.Handled = true;
                 return;
             }
-            if (_activeNav != "Feed")
+            if (_activePivot != "ForYou")
             {
-                SwitchBottomNav("Feed");
+                var t = SwitchPivotAsync("ForYou", true);
                 e.Handled = true;
                 return;
             }
         }
 
-        // ==================== THEME ====================
+        // ==================== METRO THEME ====================
         private void ApplyTheme(string themeName)
         {
             _palette = ThemeService.GetPalette(themeName);
             this.RequestedTheme = _palette.IsLight ? ElementTheme.Light : ElementTheme.Dark;
             this.Background = _palette.BackgroundBrush;
             RootGrid.Background = _palette.BackgroundBrush;
-            TopBarBorder.Background = _palette.SurfaceBrush;
+            TopBarBorder.Background = _palette.BackgroundBrush;
             TopBarBorder.BorderBrush = _palette.BorderBrush;
             BottomNavBorder.Background = _palette.SurfaceBrush;
             BottomNavBorder.BorderBrush = _palette.BorderBrush;
-            LayoutCycleBorder.Background = _palette.SurfaceAltBrush;
+            BrandMarkBorder.Background = _palette.AccentBrush;
+            BrandWordmarkTxt.Foreground = _palette.TextPrimaryBrush;
+            LayoutCycleBorder.Background = _palette.SurfaceBrush;
+            LayoutCycleBorder.BorderBrush = _palette.BorderBrush;
             LayoutCycleTxt.Foreground = _palette.TextPrimaryBrush;
-            SortCycleBorder.Background = _palette.SurfaceAltBrush;
+            SortCycleBorder.Background = _palette.SurfaceBrush;
+            SortCycleBorder.BorderBrush = _palette.BorderBrush;
             SortCycleTxt.Foreground = _palette.TextPrimaryBrush;
-            RefreshFeedBorder.Background = _palette.SurfaceAltBrush;
-            LoadMoreBorder.Background = _palette.SurfaceAltBrush;
+            RefreshFeedBorder.Background = _palette.SurfaceBrush;
+            RefreshFeedBorder.BorderBrush = _palette.BorderBrush;
+            LoadMoreBorder.Background = _palette.SurfaceBrush;
+            LoadMoreBorder.BorderBrush = _palette.BorderBrush;
             LoadMoreTxt.Foreground = _palette.TextPrimaryBrush;
             ExploreSearchBtnBorder.Background = _palette.AccentBrush;
-            SimpleTitleTxt.Foreground = _palette.TextPrimaryBrush;
             ContextTitleTxt.Foreground = _palette.TextPrimaryBrush;
             ContextSubTxt.Foreground = _palette.TextSecondaryBrush;
             FeedStateTitleTxt.Foreground = _palette.TextPrimaryBrush;
             FeedStateSubTxt.Foreground = _palette.TextSecondaryBrush;
             FeedProgressRing.Foreground = _palette.AccentBrush;
             NichesProgressRing.Foreground = _palette.AccentBrush;
+            CreatorsProgressRing.Foreground = _palette.AccentBrush;
             PlayerProgressRing.Foreground = _palette.AccentBrush;
+            ToastBorder.Background = _palette.AccentBrush;
 
-            UpdateFeedTabPills();
+            UpdatePivotHighlights();
             UpdateBottomNavHighlights();
-            if (_activeNav == "Feed" && _currentItems.Count > 0) RenderFeedItems();
-            if (_activeNav == "History") RenderHistory();
-            if (_activeNav == "Settings") BuildSettingsUI();
+            if (IsFeedPivot(_activePivot) && _currentItems.Count > 0) RenderFeedItems();
+            if (_activePivot == "History") RenderHistory();
+            if (_activePivot == "Settings") BuildSettingsUI();
         }
 
         private void ShowToast(string msg)
         {
             if (string.IsNullOrEmpty(msg)) return;
-            ToastTxt.Text = msg;
+            ToastTxt.Text = msg.ToUpperInvariant();
             ToastBorder.Visibility = Visibility.Visible;
             _toastTimer.Stop();
             _toastTimer.Start();
         }
 
-        // ==================== NAVIGATION ====================
-        private void SwitchBottomNav(string nav)
+        // ==================== METRO PIVOT & COMMAND BAR NAVIGATION ====================
+        private async Task SwitchPivotAsync(string pivot, bool reloadFeed)
         {
-            _activeNav = nav;
-            FeedViewContainer.Visibility = nav == "Feed" ? Visibility.Visible : Visibility.Collapsed;
-            ExploreViewContainer.Visibility = nav == "Explore" ? Visibility.Visible : Visibility.Collapsed;
-            HistoryViewContainer.Visibility = nav == "History" ? Visibility.Visible : Visibility.Collapsed;
-            SettingsViewContainer.Visibility = nav == "Settings" ? Visibility.Visible : Visibility.Collapsed;
-
-            if (nav == "Feed")
+            _activePivot = pivot;
+            if (!IsFeedPivot(pivot))
             {
-                FeedTabsHeader.Visibility = _contextMode == "None" ? Visibility.Visible : Visibility.Collapsed;
-                ContextHeader.Visibility = _contextMode != "None" ? Visibility.Visible : Visibility.Collapsed;
-                SimpleTitleHeader.Visibility = Visibility.Collapsed;
-            }
-            else
-            {
-                FeedTabsHeader.Visibility = Visibility.Collapsed;
-                ContextHeader.Visibility = Visibility.Collapsed;
-                SimpleTitleHeader.Visibility = Visibility.Visible;
-                SimpleTitleTxt.Text = nav == "Explore" ? "Explore & Search" : (nav == "History" ? "Watch History" : "Settings");
-                SimpleHeaderActionBtn.Visibility = nav == "History" ? Visibility.Visible : Visibility.Collapsed;
-                SimpleHeaderActionTxt.Text = "Clear All";
+                _contextMode = "None";
+                _contextValue = "";
             }
 
+            bool showFeed = IsFeedPivot(pivot) || _contextMode != "None";
+            FeedViewContainer.Visibility = showFeed ? Visibility.Visible : Visibility.Collapsed;
+            SearchViewContainer.Visibility = pivot == "Search" ? Visibility.Visible : Visibility.Collapsed;
+            NichesViewContainer.Visibility = pivot == "Niches" ? Visibility.Visible : Visibility.Collapsed;
+            CreatorsViewContainer.Visibility = pivot == "Creators" ? Visibility.Visible : Visibility.Collapsed;
+            HistoryViewContainer.Visibility = pivot == "History" ? Visibility.Visible : Visibility.Collapsed;
+            SettingsViewContainer.Visibility = pivot == "Settings" ? Visibility.Visible : Visibility.Collapsed;
+
+            PivotStripScroll.Visibility = _contextMode == "None" ? Visibility.Visible : Visibility.Collapsed;
+            ContextHeader.Visibility = _contextMode != "None" ? Visibility.Visible : Visibility.Collapsed;
+            TagStripScroll.Visibility = (showFeed && TagStripPanel.Children.Count > 0) ? Visibility.Visible : Visibility.Collapsed;
+
+            UpdatePivotHighlights();
             UpdateBottomNavHighlights();
+            UpdateTopControlsUI();
 
-            if (nav == "Explore")
+            if (pivot == "Search")
             {
                 RenderRecentSearches();
-                if (NichesListPanel.Children.Count == 0)
-                {
-                    var t = LoadNichesAsync();
-                }
             }
-            else if (nav == "History")
+            else if (pivot == "Niches")
+            {
+                if (NichesListPanel.Children.Count == 0) await LoadNichesAsync();
+            }
+            else if (pivot == "Creators")
+            {
+                if (CreatorsListPanel.Children.Count == 0) await LoadCreatorsAsync();
+            }
+            else if (pivot == "History")
             {
                 RenderHistory();
             }
-            else if (nav == "Settings")
+            else if (pivot == "Settings")
             {
                 BuildSettingsUI();
             }
+            else if (reloadFeed)
+            {
+                await LoadFeedAsync(true);
+            }
+        }
+
+        private void UpdatePivotHighlights()
+        {
+            SetPivotItem(PivotForYouTxt, PivotForYouBar, _activePivot == "ForYou");
+            SetPivotItem(PivotFollowingTxt, PivotFollowingBar, _activePivot == "Following");
+            SetPivotItem(PivotNichesTxt, PivotNichesBar, _activePivot == "Niches");
+            SetPivotItem(PivotCreatorsTxt, PivotCreatorsBar, _activePivot == "Creators");
+            SetPivotItem(PivotSavedTxt, PivotSavedBar, _activePivot == "Saved");
+            SetPivotItem(PivotHistoryTxt, PivotHistoryBar, _activePivot == "History");
+            SetPivotItem(PivotSettingsTxt, PivotSettingsBar, _activePivot == "Settings");
+        }
+
+        private void SetPivotItem(TextBlock txt, Border bar, bool active)
+        {
+            txt.Foreground = active ? _palette.TextPrimaryBrush : _palette.TextSecondaryBrush;
+            txt.FontWeight = active ? Windows.UI.Text.FontWeights.Normal : Windows.UI.Text.FontWeights.Light;
+            bar.Background = active ? _palette.AccentBrush : new SolidColorBrush(Colors.Transparent);
         }
 
         private void UpdateBottomNavHighlights()
         {
-            NavFeedTxt.Foreground = _activeNav == "Feed" ? _palette.AccentBrush : _palette.TextSecondaryBrush;
-            NavExploreTxt.Foreground = _activeNav == "Explore" ? _palette.AccentBrush : _palette.TextSecondaryBrush;
-            NavHistoryTxt.Foreground = _activeNav == "History" ? _palette.AccentBrush : _palette.TextSecondaryBrush;
-            NavSettingsTxt.Foreground = _activeNav == "Settings" ? _palette.AccentBrush : _palette.TextSecondaryBrush;
+            SetBottomNav(NavForYouTxt, NavForYouLine, _activePivot == "ForYou" || _activePivot == "Following");
+            SetBottomNav(NavSearchTxt, NavSearchLine, _activePivot == "Search" || _contextMode == "Search");
+            SetBottomNav(NavNichesTxt, NavNichesLine, _activePivot == "Niches" || _contextMode == "Niche");
+            SetBottomNav(NavCreatorsTxt, NavCreatorsLine, _activePivot == "Creators" || _contextMode == "Creator");
+            SetBottomNav(NavSavedTxt, NavSavedLine, _activePivot == "Saved" || _activePivot == "History");
         }
 
-        private void UpdateFeedTabPills()
+        private void SetBottomNav(TextBlock txt, Border line, bool active)
         {
-            SetTabPill(TabGlobalPill, TabGlobalTxt, _activeFeedTab == "Global");
-            SetTabPill(TabSubsPill, TabSubsTxt, _activeFeedTab == "Subscriptions");
-            SetTabPill(TabFavsPill, TabFavsTxt, _activeFeedTab == "Favorites");
-        }
-
-        private void SetTabPill(Border pill, TextBlock txt, bool active)
-        {
-            pill.Background = active ? _palette.AccentBrush : new SolidColorBrush(Colors.Transparent);
-            txt.Foreground = active ? new SolidColorBrush(Colors.White) : _palette.TextSecondaryBrush;
+            txt.Foreground = active ? _palette.TextPrimaryBrush : _palette.TextSecondaryBrush;
+            line.Background = active ? _palette.AccentBrush : new SolidColorBrush(Colors.Transparent);
         }
 
         private void UpdateTopControlsUI()
         {
             AppSettings s = _store.Data.Settings;
-            string layoutLabel = s.LayoutMode;
+            string layoutLabel = s.LayoutMode == "Staggered" ? "MASONRY" : (s.LayoutMode == "Fullscreen" ? "FEED" : s.LayoutMode.ToUpperInvariant());
             if (s.LayoutMode == "Grid" || s.LayoutMode == "Staggered")
-                layoutLabel += " " + s.GridColumns + "c";
+                layoutLabel += " " + s.GridColumns + "C";
             LayoutCycleTxt.Text = layoutLabel;
 
-            if (_contextMode == "None" && _activeFeedTab == "Favorites")
+            if (_contextMode == "None" && _activePivot == "Saved")
             {
-                SortCycleTxt.Text = s.RandomizeFavorites ? "Shuffled" : "Saved Order";
+                SortCycleTxt.Text = s.RandomizeFavorites ? "SHUFFLE" : "SAVED";
             }
             else
             {
-                string label = FormatSortLabel(s.SortOrder);
-                SortCycleTxt.Text = label;
-                ContextSortTxt.Text = label;
+                SortCycleTxt.Text = FormatSortLabel(s.SortOrder);
             }
         }
 
@@ -264,45 +293,27 @@ namespace RedViewW10M
         {
             switch ((order ?? "").ToLowerInvariant())
             {
-                case "latest": return "Latest";
-                case "top7": return "Top 7d";
-                case "top28": return "Top 28d";
-                case "best": return "Best";
-                default: return "Trending";
+                case "latest": return "LATEST";
+                case "top7": return "TOP 7D";
+                case "top28": return "TOP 28D";
+                case "best": return "BEST";
+                default: return "TRENDING";
             }
         }
 
-        private void NavFeed_Click(object sender, RoutedEventArgs e) { SwitchBottomNav("Feed"); }
-        private void NavExplore_Click(object sender, RoutedEventArgs e) { SwitchBottomNav("Explore"); }
-        private void NavHistory_Click(object sender, RoutedEventArgs e) { SwitchBottomNav("History"); }
-        private void NavSettings_Click(object sender, RoutedEventArgs e) { SwitchBottomNav("Settings"); }
+        private async void PivotForYou_Click(object sender, RoutedEventArgs e) { _contextMode = "None"; await SwitchPivotAsync("ForYou", true); }
+        private async void PivotFollowing_Click(object sender, RoutedEventArgs e) { _contextMode = "None"; await SwitchPivotAsync("Following", true); }
+        private async void PivotNiches_Click(object sender, RoutedEventArgs e) { await SwitchPivotAsync("Niches", false); }
+        private async void PivotCreators_Click(object sender, RoutedEventArgs e) { await SwitchPivotAsync("Creators", false); }
+        private async void PivotSaved_Click(object sender, RoutedEventArgs e) { _contextMode = "None"; await SwitchPivotAsync("Saved", true); }
+        private async void PivotHistory_Click(object sender, RoutedEventArgs e) { await SwitchPivotAsync("History", false); }
+        private async void PivotSettings_Click(object sender, RoutedEventArgs e) { await SwitchPivotAsync("Settings", false); }
 
-        private async void TabGlobal_Click(object sender, RoutedEventArgs e)
-        {
-            _contextMode = "None";
-            _activeFeedTab = "Global";
-            UpdateFeedTabPills();
-            UpdateTopControlsUI();
-            await LoadFeedAsync(true);
-        }
-
-        private async void TabSubs_Click(object sender, RoutedEventArgs e)
-        {
-            _contextMode = "None";
-            _activeFeedTab = "Subscriptions";
-            UpdateFeedTabPills();
-            UpdateTopControlsUI();
-            await LoadFeedAsync(true);
-        }
-
-        private async void TabFavs_Click(object sender, RoutedEventArgs e)
-        {
-            _contextMode = "None";
-            _activeFeedTab = "Favorites";
-            UpdateFeedTabPills();
-            UpdateTopControlsUI();
-            await LoadFeedAsync(true);
-        }
+        private async void NavForYou_Click(object sender, RoutedEventArgs e) { _contextMode = "None"; await SwitchPivotAsync("ForYou", true); }
+        private async void NavSearch_Click(object sender, RoutedEventArgs e) { await SwitchPivotAsync("Search", false); }
+        private async void NavNiches_Click(object sender, RoutedEventArgs e) { await SwitchPivotAsync("Niches", false); }
+        private async void NavCreators_Click(object sender, RoutedEventArgs e) { await SwitchPivotAsync("Creators", false); }
+        private async void NavSaved_Click(object sender, RoutedEventArgs e) { _contextMode = "None"; await SwitchPivotAsync("Saved", true); }
 
         private async void LayoutCycle_Click(object sender, RoutedEventArgs e)
         {
@@ -316,7 +327,7 @@ namespace RedViewW10M
             {
                 OpenPlayer(_currentItems, 0);
             }
-            else
+            else if (IsFeedPivot(_activePivot) || _contextMode != "None")
             {
                 RenderFeedItems();
             }
@@ -325,7 +336,7 @@ namespace RedViewW10M
         private async void SortCycle_Click(object sender, RoutedEventArgs e)
         {
             AppSettings s = _store.Data.Settings;
-            if (_contextMode == "None" && _activeFeedTab == "Favorites")
+            if (_contextMode == "None" && _activePivot == "Saved")
             {
                 s.RandomizeFavorites = !s.RandomizeFavorites;
                 UpdateTopControlsUI();
@@ -338,12 +349,17 @@ namespace RedViewW10M
             s.SortOrder = SortOrders[(idx + 1) % SortOrders.Length];
             UpdateTopControlsUI();
             await _store.SaveAsync();
-            await LoadFeedAsync(true);
+            if (IsFeedPivot(_activePivot) || _contextMode != "None")
+            {
+                await LoadFeedAsync(true);
+            }
         }
 
         private async void RefreshFeed_Click(object sender, RoutedEventArgs e)
         {
-            await LoadFeedAsync(true);
+            if (_activePivot == "Niches") await LoadNichesAsync();
+            else if (_activePivot == "Creators") await LoadCreatorsAsync();
+            else await LoadFeedAsync(true);
         }
 
         private async void LoadMore_Click(object sender, RoutedEventArgs e)
@@ -351,15 +367,85 @@ namespace RedViewW10M
             await LoadFeedAsync(false);
         }
 
-        private async void SimpleHeaderAction_Click(object sender, RoutedEventArgs e)
+        private async void ClearHistory_Click(object sender, RoutedEventArgs e)
         {
-            if (_activeNav == "History")
+            _store.Data.WatchHistory.Clear();
+            await _store.SaveAsync();
+            RenderHistory();
+            ShowToast("Watch history cleared");
+        }
+
+        // ==================== TRENDING TAG STRIP (1:1 REDGIFS) ====================
+        private void RebuildTrendingTagStrip()
+        {
+            TagStripPanel.Children.Clear();
+            if (_currentItems.Count == 0)
             {
-                _store.Data.WatchHistory.Clear();
-                await _store.SaveAsync();
-                RenderHistory();
-                ShowToast("Watch history cleared");
+                TagStripScroll.Visibility = Visibility.Collapsed;
+                return;
             }
+
+            Dictionary<string, int> counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            foreach (GifItem g in _currentItems)
+            {
+                if (g.Tags == null) continue;
+                foreach (string t in g.Tags)
+                {
+                    if (string.IsNullOrWhiteSpace(t)) continue;
+                    string clean = t.Trim();
+                    if (counts.ContainsKey(clean)) counts[clean]++;
+                    else counts[clean] = 1;
+                }
+            }
+
+            List<string> topTags = counts.OrderByDescending(kv => kv.Value).Select(kv => kv.Key).Take(14).ToList();
+            if (topTags.Count == 0)
+            {
+                TagStripScroll.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            // "ALL" reset tile if currently in Search context
+            if (_contextMode == "Search")
+            {
+                TagStripPanel.Children.Add(MakeTagStripTile("ALL", true, async () => await ExitContextAndReloadAsync()));
+            }
+
+            foreach (string tag in topTags)
+            {
+                string captured = tag;
+                bool active = _contextMode == "Search" && string.Equals(_contextValue, tag, StringComparison.OrdinalIgnoreCase);
+                TagStripPanel.Children.Add(MakeTagStripTile("#" + tag, active, async () => await OpenSearchAsync(captured)));
+            }
+
+            TagStripScroll.Visibility = Visibility.Visible;
+        }
+
+        private Button MakeTagStripTile(string label, bool active, Action onClick)
+        {
+            Button btn = new Button
+            {
+                Background = new SolidColorBrush(Colors.Transparent),
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(0),
+                Margin = new Thickness(0, 0, 6, 0),
+                Content = new Border
+                {
+                    Background = active ? _palette.AccentBrush : _palette.SurfaceBrush,
+                    BorderBrush = active ? _palette.AccentBrush : _palette.BorderBrush,
+                    BorderThickness = new Thickness(1),
+                    Padding = new Thickness(9, 4, 9, 4),
+                    Child = new TextBlock
+                    {
+                        Text = label.ToUpperInvariant(),
+                        FontSize = 10,
+                        FontWeight = active ? Windows.UI.Text.FontWeights.Bold : Windows.UI.Text.FontWeights.SemiBold,
+                        Foreground = active ? new SolidColorBrush(Colors.White) : _palette.TextPrimaryBrush
+                    }
+                }
+            };
+            btn.Click += (s, e) => onClick();
+            return btn;
         }
 
         // ==================== CONTEXT DRILL-DOWN (SEARCH / CREATOR / NICHE) ====================
@@ -378,12 +464,12 @@ namespace RedViewW10M
 
             _contextMode = "Search";
             _contextValue = clean;
-            _contextTitle = "Search: " + clean;
+            _contextTitle = "#" + clean;
             ContextTitleTxt.Text = _contextTitle;
-            ContextSubTxt.Text = "RedGIFs tag & keyword search";
+            ContextSubTxt.Text = "REDGIFS SEARCH";
             ContextActionBtn.Visibility = Visibility.Collapsed;
-            SwitchBottomNav("Feed");
-            UpdateTopControlsUI();
+
+            await SwitchPivotAsync("ForYou", false);
             await LoadFeedAsync(true);
         }
 
@@ -396,12 +482,11 @@ namespace RedViewW10M
             _contextValue = userName.Trim();
             _contextTitle = "@" + _contextValue;
             ContextTitleTxt.Text = _contextTitle;
-            ContextSubTxt.Text = "Loading profile...";
+            ContextSubTxt.Text = "LOADING PROFILE...";
             ContextActionBtn.Visibility = Visibility.Visible;
             UpdateContextFollowButton();
 
-            SwitchBottomNav("Feed");
-            UpdateTopControlsUI();
+            await SwitchPivotAsync("ForYou", false);
 
             var profileTask = _api.GetCreatorProfileAsync(_contextValue);
             var feedTask = LoadFeedAsync(true);
@@ -410,11 +495,11 @@ namespace RedViewW10M
             CreatorProfile p = profileTask.Result;
             if (p != null && _contextMode == "Creator" && string.Equals(_contextValue, userName.Trim(), StringComparison.OrdinalIgnoreCase))
             {
-                string verifiedTag = p.Verified ? " [Verified]" : "";
+                string verifiedTag = p.Verified ? " [VERIFIED]" : "";
                 ContextTitleTxt.Text = "@" + p.UserName + verifiedTag;
-                ContextSubTxt.Text = GifItem.FormatCount(p.Followers) + " followers  •  " +
-                                     GifItem.FormatCount(p.GifsCount) + " clips  •  " +
-                                     GifItem.FormatCount(p.Views) + " views";
+                ContextSubTxt.Text = GifItem.FormatCount(p.Followers) + " FOLLOWERS  •  " +
+                                     GifItem.FormatCount(p.GifsCount) + " CLIPS  •  " +
+                                     GifItem.FormatCount(p.Views) + " VIEWS";
             }
         }
 
@@ -425,18 +510,17 @@ namespace RedViewW10M
             _contextValue = niche.Id;
             _contextTitle = niche.Name;
             ContextTitleTxt.Text = niche.Name;
-            ContextSubTxt.Text = GifItem.FormatCount(niche.Subscribers) + " members  •  " + GifItem.FormatCount(niche.GifsCount) + " clips";
+            ContextSubTxt.Text = GifItem.FormatCount(niche.Subscribers) + " MEMBERS  •  " + GifItem.FormatCount(niche.GifsCount) + " CLIPS";
             ContextActionBtn.Visibility = Visibility.Collapsed;
 
-            SwitchBottomNav("Feed");
-            UpdateTopControlsUI();
+            await SwitchPivotAsync("ForYou", false);
             await LoadFeedAsync(true);
         }
 
         private void UpdateContextFollowButton()
         {
             bool sub = _store.IsSubscribed(_contextValue);
-            ContextActionTxt.Text = sub ? "Following" : "Follow";
+            ContextActionTxt.Text = sub ? "FOLLOWING" : "FOLLOW";
             ContextActionBorder.Background = sub ? _palette.SurfaceAltBrush : _palette.AccentBrush;
         }
 
@@ -453,17 +537,14 @@ namespace RedViewW10M
 
         private async void ContextBack_Click(object sender, RoutedEventArgs e)
         {
-            ExitContextMode();
-            await LoadFeedAsync(true);
+            await ExitContextAndReloadAsync();
         }
 
-        private void ExitContextMode()
+        private async Task ExitContextAndReloadAsync()
         {
             _contextMode = "None";
             _contextValue = "";
-            FeedTabsHeader.Visibility = Visibility.Visible;
-            ContextHeader.Visibility = Visibility.Collapsed;
-            UpdateTopControlsUI();
+            await SwitchPivotAsync(_activePivot, true);
         }
 
         // ==================== FEED LOADING ====================
@@ -478,12 +559,12 @@ namespace RedViewW10M
                 _currentItems.Clear();
                 FeedItemsHost.Children.Clear();
                 LoadMoreBtn.Visibility = Visibility.Collapsed;
-                SetFeedState(true, "Loading clips...", "Connecting to redgifs.com", false);
+                SetFeedState(true, "LOADING CLIPS...", "Connecting to redgifs.com", false);
             }
             else
             {
                 _currentPage++;
-                LoadMoreTxt.Text = "Loading more...";
+                LoadMoreTxt.Text = "LOADING MORE...";
             }
 
             try
@@ -503,7 +584,7 @@ namespace RedViewW10M
                 {
                     fetched = await _api.GetNicheGifsAsync(_contextValue, order, _currentPage, 30);
                 }
-                else if (_activeFeedTab == "Favorites")
+                else if (_activePivot == "Saved")
                 {
                     fetched = new List<GifItem>(_store.Data.Favorites);
                     if (_store.Data.Settings.RandomizeFavorites && fetched.Count > 1)
@@ -518,12 +599,13 @@ namespace RedViewW10M
                         }
                     }
                 }
-                else if (_activeFeedTab == "Subscriptions")
+                else if (_activePivot == "Following")
                 {
                     if (_store.Data.Subscriptions.Count == 0)
                     {
-                        SetFeedState(false, "No subscriptions yet", "Open any clip or creator and tap Follow to build your Subscriptions feed.", false);
-                        FeedCountTxt.Text = "0 clips";
+                        SetFeedState(false, "NO FOLLOWED CREATORS", "Open the Creators tab or any clip and tap FOLLOW to populate this feed.", false);
+                        FeedCountTxt.Text = "0";
+                        TagStripScroll.Visibility = Visibility.Collapsed;
                         _isLoadingFeed = false;
                         return;
                     }
@@ -534,13 +616,11 @@ namespace RedViewW10M
                     fetched = await _api.GetGlobalFeedAsync(order, _currentPage, 30);
                 }
 
-                // Apply excluded tag/creator filters (except when explicitly browsing Favorites or a specific Creator)
-                if (_contextMode != "Creator" && _activeFeedTab != "Favorites")
+                if (_contextMode != "Creator" && _activePivot != "Saved")
                 {
                     fetched = _store.FilterExcluded(fetched);
                 }
 
-                // Deduplicate by ID
                 HashSet<string> existingIds = new HashSet<string>(_currentItems.Select(x => x.Id), StringComparer.OrdinalIgnoreCase);
                 foreach (GifItem item in fetched)
                 {
@@ -551,25 +631,27 @@ namespace RedViewW10M
                     }
                 }
 
-                FeedCountTxt.Text = _currentItems.Count + " clips";
+                FeedCountTxt.Text = _currentItems.Count.ToString();
 
                 if (_currentItems.Count == 0)
                 {
-                    string emptyTitle = _activeFeedTab == "Favorites" ? "No favorites saved yet" : "No clips found";
-                    string emptySub = _activeFeedTab == "Favorites"
-                        ? "Tap Fav on any clip to keep it here locally."
-                        : "Try switching sort order or refreshing.";
-                    SetFeedState(false, emptyTitle, emptySub, _activeFeedTab != "Favorites");
+                    string emptyTitle = _activePivot == "Saved" ? "NO SAVED CLIPS YET" : "NO CLIPS FOUND";
+                    string emptySub = _activePivot == "Saved"
+                        ? "Tap FAV on any clip to save it locally."
+                        : "Try switching sort order or tapping SYNC.";
+                    SetFeedState(false, emptyTitle, emptySub, _activePivot != "Saved");
+                    TagStripScroll.Visibility = Visibility.Collapsed;
                 }
                 else
                 {
                     FeedStatePanel.Visibility = Visibility.Collapsed;
                     FeedProgressRing.IsActive = false;
+                    RebuildTrendingTagStrip();
                     RenderFeedItems();
 
-                    bool canLoadMore = !(_contextMode == "None" && _activeFeedTab == "Favorites") && fetched.Count >= 10;
+                    bool canLoadMore = !(_contextMode == "None" && _activePivot == "Saved") && fetched.Count >= 10;
                     LoadMoreBtn.Visibility = canLoadMore ? Visibility.Visible : Visibility.Collapsed;
-                    LoadMoreTxt.Text = "Load More Clips";
+                    LoadMoreTxt.Text = "LOAD MORE CLIPS";
 
                     if (reset && _store.Data.Settings.LayoutMode == "Fullscreen" && !_isPlayerOpen)
                     {
@@ -581,11 +663,11 @@ namespace RedViewW10M
             {
                 if (reset)
                 {
-                    SetFeedState(false, "Could not load feed", ex.Message, true);
+                    SetFeedState(false, "COULD NOT LOAD FEED", ex.Message, true);
                 }
                 else
                 {
-                    LoadMoreTxt.Text = "Load More Clips";
+                    LoadMoreTxt.Text = "LOAD MORE CLIPS";
                     ShowToast("Load more failed: " + ex.Message);
                 }
             }
@@ -605,7 +687,7 @@ namespace RedViewW10M
             FeedRetryBtn.Visibility = showRetry ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        // ==================== FEED RENDERING (LIST / GRID / STAGGERED) ====================
+        // ==================== PURE METRO TILE RENDERING (MASONRY / GRID / LIST) ====================
         private void RenderFeedItems()
         {
             FeedItemsHost.Children.Clear();
@@ -613,15 +695,15 @@ namespace RedViewW10M
 
             AppSettings s = _store.Data.Settings;
             string mode = s.LayoutMode == "Fullscreen" ? "Staggered" : s.LayoutMode;
-            double availWidth = Window.Current != null ? Window.Current.Bounds.Width - 16 : 344;
-            if (availWidth < 260) availWidth = 344;
+            double availWidth = Window.Current != null ? Window.Current.Bounds.Width - 10 : 350;
+            if (availWidth < 260) availWidth = 350;
 
             if (mode == "List")
             {
                 StackPanel stack = new StackPanel();
                 for (int i = 0; i < _currentItems.Count; i++)
                 {
-                    stack.Children.Add(BuildListCard(_currentItems[i], i, availWidth));
+                    stack.Children.Add(BuildMetroListCard(_currentItems[i], i, availWidth));
                 }
                 FeedItemsHost.Children.Add(stack);
                 return;
@@ -634,13 +716,13 @@ namespace RedViewW10M
             Grid colGrid = new Grid();
             StackPanel[] colPanels = new StackPanel[cols];
             double[] colHeights = new double[cols];
-            double colWidth = (availWidth - ((cols - 1) * 6)) / cols;
+            double colWidth = (availWidth - ((cols - 1) * 4)) / cols;
 
             for (int c = 0; c < cols; c++)
             {
                 colGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 StackPanel sp = new StackPanel();
-                sp.Margin = new Thickness(c == 0 ? 0 : 3, 0, c == cols - 1 ? 0 : 3, 0);
+                sp.Margin = new Thickness(c == 0 ? 0 : 2, 0, c == cols - 1 ? 0 : 2, 0);
                 Grid.SetColumn(sp, c);
                 colGrid.Children.Add(sp);
                 colPanels[c] = sp;
@@ -668,31 +750,27 @@ namespace RedViewW10M
                     targetCol = i % cols;
                 }
 
-                double cardImgHeight = staggered
-                    ? Math.Max(110, Math.Min(310, colWidth / item.AspectRatio))
-                    : Math.Max(120, colWidth * 1.25);
+                double tileImgHeight = staggered
+                    ? Math.Max(115, Math.Min(320, colWidth / item.AspectRatio))
+                    : Math.Max(125, colWidth * 1.28);
 
-                colPanels[targetCol].Children.Add(BuildGridCard(item, i, cardImgHeight));
-                colHeights[targetCol] += cardImgHeight + 36;
+                colPanels[targetCol].Children.Add(BuildMetroTile(item, i, tileImgHeight));
+                colHeights[targetCol] += tileImgHeight + 4;
             }
 
             FeedItemsHost.Children.Add(colGrid);
         }
 
-        private UIElement BuildGridCard(GifItem item, int index, double imgHeight)
+        private UIElement BuildMetroTile(GifItem item, int index, double imgHeight)
         {
-            Border card = new Border();
-            card.Background = _palette.SurfaceBrush;
-            card.BorderBrush = _palette.BorderBrush;
-            card.BorderThickness = new Thickness(1);
-            card.CornerRadius = new CornerRadius(10);
-            card.Margin = new Thickness(0, 0, 0, 6);
+            // Pure sharp 0px Metro live-tile style with bottom dark scrim
+            Border tile = new Border();
+            tile.Background = _palette.SurfaceBrush;
+            tile.BorderBrush = _palette.BorderBrush;
+            tile.BorderThickness = new Thickness(1);
+            tile.Margin = new Thickness(0, 0, 0, 4);
+            tile.Height = imgHeight;
 
-            Grid root = new Grid();
-            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(imgHeight) });
-            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-
-            // Poster area
             Grid mediaBox = new Grid();
             mediaBox.Background = _palette.SurfaceAltBrush;
 
@@ -707,117 +785,103 @@ namespace RedViewW10M
                 mediaBox.Children.Add(img);
             }
 
-            // Duration badge (bottom-right)
-            Border durBadge = new Border();
-            durBadge.Background = new SolidColorBrush(Color.FromArgb(190, 0, 0, 0));
-            durBadge.CornerRadius = new CornerRadius(6);
-            durBadge.Padding = new Thickness(5, 2, 5, 2);
-            durBadge.HorizontalAlignment = HorizontalAlignment.Right;
-            durBadge.VerticalAlignment = VerticalAlignment.Bottom;
-            durBadge.Margin = new Thickness(4);
-            TextBlock durTxt = new TextBlock();
-            durTxt.Text = (item.HasAudio ? "Snd " : "") + item.DurationText;
-            durTxt.FontSize = 10;
-            durTxt.Foreground = new SolidColorBrush(Colors.White);
-            durBadge.Child = durTxt;
-            mediaBox.Children.Add(durBadge);
-
-            // Favorite indicator (top-right)
+            // Top-left Audio / HD tag or Top-right Fav square
             if (_store.IsFavorite(item.Id))
             {
-                Border favBadge = new Border();
-                favBadge.Background = _palette.AccentBrush;
-                favBadge.CornerRadius = new CornerRadius(8);
-                favBadge.Padding = new Thickness(5, 1, 5, 1);
-                favBadge.HorizontalAlignment = HorizontalAlignment.Right;
-                favBadge.VerticalAlignment = VerticalAlignment.Top;
-                favBadge.Margin = new Thickness(4);
-                favBadge.Child = new TextBlock { Text = "Fav", FontSize = 9, FontWeight = Windows.UI.Text.FontWeights.Bold, Foreground = new SolidColorBrush(Colors.White) };
-                mediaBox.Children.Add(favBadge);
+                Border favTag = new Border
+                {
+                    Background = _palette.AccentBrush,
+                    Padding = new Thickness(5, 2, 5, 2),
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    VerticalAlignment = VerticalAlignment.Top,
+                    Child = new TextBlock { Text = "SAVED", FontSize = 8, FontWeight = Windows.UI.Text.FontWeights.Bold, Foreground = new SolidColorBrush(Colors.White) }
+                };
+                mediaBox.Children.Add(favTag);
             }
 
-            // Tap to play
-            Button tapBtn = new Button();
-            tapBtn.Background = new SolidColorBrush(Colors.Transparent);
-            tapBtn.BorderThickness = new Thickness(0);
-            tapBtn.HorizontalAlignment = HorizontalAlignment.Stretch;
-            tapBtn.VerticalAlignment = VerticalAlignment.Stretch;
-            tapBtn.Padding = new Thickness(0);
+            // Bottom Metro info scrim
+            Border scrim = new Border
+            {
+                Background = new SolidColorBrush(Color.FromArgb(185, 0, 0, 0)),
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Padding = new Thickness(6, 4, 6, 4)
+            };
+            Grid scrimGrid = new Grid();
+            scrimGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            scrimGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            TextBlock userTxt = new TextBlock
+            {
+                Text = "@" + (string.IsNullOrEmpty(item.UserName) ? "redgifs" : item.UserName),
+                FontSize = 10,
+                FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(Colors.White),
+                TextTrimming = TextTrimming.CharacterEllipsis
+            };
+            Grid.SetColumn(userTxt, 0);
+            scrimGrid.Children.Add(userTxt);
+
+            TextBlock metaTxt = new TextBlock
+            {
+                Text = (item.HasAudio ? "SND " : "") + item.DurationText,
+                FontSize = 9,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 210, 210, 220)),
+                Margin = new Thickness(4, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Grid.SetColumn(metaTxt, 1);
+            scrimGrid.Children.Add(metaTxt);
+
+            scrim.Child = scrimGrid;
+            mediaBox.Children.Add(scrim);
+
+            // Full-tile tap target
+            Button tapBtn = new Button
+            {
+                Background = new SolidColorBrush(Colors.Transparent),
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(0),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch
+            };
             int capturedIndex = index;
             tapBtn.Click += (s, e) => OpenPlayer(_currentItems, capturedIndex);
             mediaBox.Children.Add(tapBtn);
 
-            Grid.SetRow(mediaBox, 0);
-            root.Children.Add(mediaBox);
-
-            // Compact footer: creator + likes
-            Grid footer = new Grid();
-            footer.Margin = new Thickness(6, 5, 6, 5);
-            footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            Button creatorBtn = new Button();
-            creatorBtn.Background = new SolidColorBrush(Colors.Transparent);
-            creatorBtn.BorderThickness = new Thickness(0);
-            creatorBtn.Padding = new Thickness(0);
-            creatorBtn.HorizontalAlignment = HorizontalAlignment.Left;
-            creatorBtn.Content = new TextBlock
-            {
-                Text = "@" + (string.IsNullOrEmpty(item.UserName) ? "unknown" : item.UserName),
-                FontSize = 11,
-                FontWeight = Windows.UI.Text.FontWeights.SemiBold,
-                Foreground = _palette.TextPrimaryBrush,
-                TextTrimming = TextTrimming.CharacterEllipsis
-            };
-            string capturedUser = item.UserName;
-            creatorBtn.Click += async (s, e) => await OpenCreatorAsync(capturedUser);
-            Grid.SetColumn(creatorBtn, 0);
-            footer.Children.Add(creatorBtn);
-
-            TextBlock likesTxt = new TextBlock();
-            likesTxt.Text = GifItem.FormatCount(item.Likes);
-            likesTxt.FontSize = 10;
-            likesTxt.Foreground = _palette.TextSecondaryBrush;
-            likesTxt.VerticalAlignment = VerticalAlignment.Center;
-            likesTxt.Margin = new Thickness(4, 0, 0, 0);
-            Grid.SetColumn(likesTxt, 1);
-            footer.Children.Add(likesTxt);
-
-            Grid.SetRow(footer, 1);
-            root.Children.Add(footer);
-
-            card.Child = root;
-            return card;
+            tile.Child = mediaBox;
+            return tile;
         }
 
-        private UIElement BuildListCard(GifItem item, int index, double width)
+        private UIElement BuildMetroListCard(GifItem item, int index, double width)
         {
-            Border card = new Border();
-            card.Background = _palette.SurfaceBrush;
-            card.BorderBrush = _palette.BorderBrush;
-            card.BorderThickness = new Thickness(1);
-            card.CornerRadius = new CornerRadius(12);
-            card.Margin = new Thickness(0, 0, 0, 10);
+            Border card = new Border
+            {
+                Background = _palette.SurfaceBrush,
+                BorderBrush = _palette.BorderBrush,
+                BorderThickness = new Thickness(1),
+                Margin = new Thickness(0, 0, 0, 10)
+            };
 
             StackPanel sp = new StackPanel();
 
-            // Header row: Creator + Follow
-            Grid header = new Grid();
-            header.Margin = new Thickness(10, 8, 10, 6);
+            // Header: @creator + FAV button
+            Grid header = new Grid { Margin = new Thickness(10, 8, 10, 6) };
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            Button creatorBtn = new Button();
-            creatorBtn.Background = new SolidColorBrush(Colors.Transparent);
-            creatorBtn.BorderThickness = new Thickness(0);
-            creatorBtn.Padding = new Thickness(0);
-            creatorBtn.HorizontalAlignment = HorizontalAlignment.Left;
-            creatorBtn.Content = new TextBlock
+            Button creatorBtn = new Button
             {
-                Text = "@" + item.UserName + (item.Verified ? " [V]" : ""),
-                FontSize = 13,
-                FontWeight = Windows.UI.Text.FontWeights.Bold,
-                Foreground = _palette.TextPrimaryBrush
+                Background = new SolidColorBrush(Colors.Transparent),
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(0),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Content = new TextBlock
+                {
+                    Text = "@" + item.UserName + (item.Verified ? " [V]" : ""),
+                    FontSize = 13,
+                    FontWeight = Windows.UI.Text.FontWeights.Bold,
+                    Foreground = _palette.TextPrimaryBrush
+                }
             };
             string capturedUser = item.UserName;
             creatorBtn.Click += async (s, e) => await OpenCreatorAsync(capturedUser);
@@ -825,86 +889,84 @@ namespace RedViewW10M
             header.Children.Add(creatorBtn);
 
             bool isFav = _store.IsFavorite(item.Id);
-            Button favBtn = new Button();
-            favBtn.Background = new SolidColorBrush(Colors.Transparent);
-            favBtn.BorderThickness = new Thickness(0);
-            favBtn.Padding = new Thickness(0);
-            Border favPill = new Border
+            Border favBox = new Border
             {
                 Background = isFav ? _palette.AccentBrush : _palette.SurfaceAltBrush,
-                CornerRadius = new CornerRadius(10),
                 Padding = new Thickness(10, 3, 10, 3),
-                Child = new TextBlock { Text = isFav ? "Saved" : "Fav", FontSize = 11, Foreground = new SolidColorBrush(Colors.White) }
+                Child = new TextBlock { Text = isFav ? "SAVED" : "FAV", FontSize = 10, FontWeight = Windows.UI.Text.FontWeights.Bold, Foreground = new SolidColorBrush(Colors.White) }
             };
-            favBtn.Content = favPill;
+            Button favBtn = new Button
+            {
+                Background = new SolidColorBrush(Colors.Transparent),
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(0),
+                Content = favBox
+            };
             GifItem capturedItem = item;
             favBtn.Click += async (s, e) =>
             {
                 bool nowFav = _store.ToggleFavorite(capturedItem);
                 await _store.SaveAsync();
-                favPill.Background = nowFav ? _palette.AccentBrush : _palette.SurfaceAltBrush;
-                ((TextBlock)favPill.Child).Text = nowFav ? "Saved" : "Fav";
+                favBox.Background = nowFav ? _palette.AccentBrush : _palette.SurfaceAltBrush;
+                ((TextBlock)favBox.Child).Text = nowFav ? "SAVED" : "FAV";
             };
             Grid.SetColumn(favBtn, 1);
             header.Children.Add(favBtn);
             sp.Children.Add(header);
 
-            // Poster area (aspect-ratio safe, capped at 360px height)
+            // Aspect-ratio safe poster
             double imgH = Math.Max(180, Math.Min(360, width / item.AspectRatio));
-            Grid mediaBox = new Grid();
-            mediaBox.Height = imgH;
-            mediaBox.Background = new SolidColorBrush(Colors.Black);
+            Grid mediaBox = new Grid { Height = imgH, Background = new SolidColorBrush(Colors.Black) };
 
             if (!string.IsNullOrEmpty(item.BestThumbUrl))
             {
-                Image img = new Image();
-                img.Stretch = Stretch.Uniform;
-                BitmapImage bmp = new BitmapImage();
-                bmp.DecodePixelWidth = 480;
-                bmp.UriSource = new Uri(item.BestThumbUrl);
+                Image img = new Image { Stretch = Stretch.Uniform };
+                BitmapImage bmp = new BitmapImage { DecodePixelWidth = 480, UriSource = new Uri(item.BestThumbUrl) };
                 img.Source = bmp;
                 mediaBox.Children.Add(img);
             }
 
-            // Center play pill
-            Border playPill = new Border();
-            playPill.Background = new SolidColorBrush(Color.FromArgb(180, 0, 0, 0));
-            playPill.CornerRadius = new CornerRadius(24);
-            playPill.Width = 48;
-            playPill.Height = 48;
-            playPill.HorizontalAlignment = HorizontalAlignment.Center;
-            playPill.VerticalAlignment = VerticalAlignment.Center;
-            playPill.Child = new TextBlock { Text = ">", FontSize = 20, FontWeight = Windows.UI.Text.FontWeights.Bold, Foreground = new SolidColorBrush(Colors.White), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            mediaBox.Children.Add(playPill);
+            Border playBox = new Border
+            {
+                Background = new SolidColorBrush(Color.FromArgb(190, 229, 45, 63)),
+                Width = 48,
+                Height = 40,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock { Text = ">", FontSize = 20, FontWeight = Windows.UI.Text.FontWeights.Bold, Foreground = new SolidColorBrush(Colors.White), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+            };
+            mediaBox.Children.Add(playBox);
 
-            Border durBadge = new Border();
-            durBadge.Background = new SolidColorBrush(Color.FromArgb(190, 0, 0, 0));
-            durBadge.CornerRadius = new CornerRadius(6);
-            durBadge.Padding = new Thickness(6, 2, 6, 2);
-            durBadge.HorizontalAlignment = HorizontalAlignment.Right;
-            durBadge.VerticalAlignment = VerticalAlignment.Bottom;
-            durBadge.Margin = new Thickness(8);
-            durBadge.Child = new TextBlock { Text = (item.HasAudio ? "Audio  " : "") + item.DurationText, FontSize = 11, Foreground = new SolidColorBrush(Colors.White) };
+            Border durBadge = new Border
+            {
+                Background = new SolidColorBrush(Color.FromArgb(200, 0, 0, 0)),
+                Padding = new Thickness(6, 2, 6, 2),
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(6),
+                Child = new TextBlock { Text = (item.HasAudio ? "AUDIO  " : "") + item.DurationText, FontSize = 10, Foreground = new SolidColorBrush(Colors.White) }
+            };
             mediaBox.Children.Add(durBadge);
 
-            Button playBtn = new Button();
-            playBtn.Background = new SolidColorBrush(Colors.Transparent);
-            playBtn.BorderThickness = new Thickness(0);
-            playBtn.HorizontalAlignment = HorizontalAlignment.Stretch;
-            playBtn.VerticalAlignment = VerticalAlignment.Stretch;
+            Button playBtn = new Button
+            {
+                Background = new SolidColorBrush(Colors.Transparent),
+                BorderThickness = new Thickness(0),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch
+            };
             int capturedIndex = index;
             playBtn.Click += (s, e) => OpenPlayer(_currentItems, capturedIndex);
             mediaBox.Children.Add(playBtn);
-
             sp.Children.Add(mediaBox);
 
-            // Stats & tags row
-            StackPanel info = new StackPanel();
-            info.Margin = new Thickness(10, 6, 10, 8);
+            // Stats + flat Metro tags
+            StackPanel info = new StackPanel { Margin = new Thickness(10, 6, 10, 8) };
             info.Children.Add(new TextBlock
             {
-                Text = GifItem.FormatCount(item.Likes) + " likes  •  " + GifItem.FormatCount(item.Views) + " views",
-                FontSize = 11,
+                Text = GifItem.FormatCount(item.Likes) + " LIKES  •  " + GifItem.FormatCount(item.Views) + " VIEWS",
+                FontSize = 10,
+                FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                 Foreground = _palette.TextSecondaryBrush
             });
 
@@ -915,17 +977,20 @@ namespace RedViewW10M
                 for (int t = 0; t < maxTags; t++)
                 {
                     string tag = item.Tags[t];
-                    Button tb = new Button();
-                    tb.Background = new SolidColorBrush(Colors.Transparent);
-                    tb.BorderThickness = new Thickness(0);
-                    tb.Padding = new Thickness(0);
-                    tb.Margin = new Thickness(0, 0, 6, 0);
-                    tb.Content = new Border
+                    Button tb = new Button
                     {
-                        Background = _palette.SurfaceAltBrush,
-                        CornerRadius = new CornerRadius(10),
-                        Padding = new Thickness(8, 3, 8, 3),
-                        Child = new TextBlock { Text = "#" + tag, FontSize = 11, Foreground = _palette.TextPrimaryBrush }
+                        Background = new SolidColorBrush(Colors.Transparent),
+                        BorderThickness = new Thickness(0),
+                        Padding = new Thickness(0),
+                        Margin = new Thickness(0, 0, 6, 0),
+                        Content = new Border
+                        {
+                            Background = _palette.SurfaceAltBrush,
+                            BorderBrush = _palette.BorderBrush,
+                            BorderThickness = new Thickness(1),
+                            Padding = new Thickness(7, 3, 7, 3),
+                            Child = new TextBlock { Text = "#" + tag, FontSize = 10, Foreground = _palette.TextPrimaryBrush }
+                        }
                     };
                     string capturedTag = tag;
                     tb.Click += async (s, e) => await OpenSearchAsync(capturedTag);
@@ -939,7 +1004,7 @@ namespace RedViewW10M
             return card;
         }
 
-        // ==================== FULLSCREEN VIDEO PLAYER ====================
+        // ==================== FULLSCREEN METRO VERTICAL SWIPE PLAYER ====================
         private void OpenPlayer(List<GifItem> sourceList, int startIndex)
         {
             if (sourceList == null || sourceList.Count == 0) return;
@@ -1016,14 +1081,12 @@ namespace RedViewW10M
             {
             }
 
-            // Update chrome immediately
             PlayerCounterTxt.Text = (_playerIndex + 1) + " / " + _playerItems.Count;
-            PlayerQualityTxt.Text = _store.Data.Settings.VideoQuality;
+            PlayerQualityTxt.Text = _store.Data.Settings.VideoQuality.ToUpperInvariant();
             PlayerCreatorTxt.Text = "@" + (string.IsNullOrEmpty(item.UserName) ? "unknown" : item.UserName);
-            PlayerStatsTxt.Text = GifItem.FormatCount(item.Likes) + " likes  •  " + GifItem.FormatCount(item.Views) + " views";
+            PlayerStatsTxt.Text = GifItem.FormatCount(item.Likes) + " LIKES  •  " + GifItem.FormatCount(item.Views) + " VIEWS";
             UpdatePlayerActionButtons(item);
 
-            // Show poster immediately (strict Uniform aspect ratio)
             if (!string.IsNullOrEmpty(item.BestThumbUrl))
             {
                 try
@@ -1043,9 +1106,8 @@ namespace RedViewW10M
 
             PlayerLoadingPanel.Visibility = Visibility.Visible;
             PlayerProgressRing.IsActive = true;
-            PlayerStatusTxt.Text = "Loading " + _store.Data.Settings.VideoQuality + " clip...";
+            PlayerStatusTxt.Text = "LOADING " + _store.Data.Settings.VideoQuality.ToUpperInvariant() + " CLIP...";
 
-            // Record in local Watch History
             _store.RecordWatch(item);
             var saveTask = _store.SaveAsync();
 
@@ -1057,7 +1119,7 @@ namespace RedViewW10M
                 if (file == null)
                 {
                     PlayerProgressRing.IsActive = false;
-                    PlayerStatusTxt.Text = "Video stream unavailable";
+                    PlayerStatusTxt.Text = "VIDEO STREAM UNAVAILABLE";
                     return;
                 }
 
@@ -1073,7 +1135,6 @@ namespace RedViewW10M
                 PlayerMedia.SetSource(stream, "video/mp4");
                 PlayerMedia.Play();
 
-                // Silently prefetch next clip for instant swipe
                 if (_playerIndex + 1 < _playerItems.Count)
                 {
                     GifItem nextItem = _playerItems[_playerIndex + 1];
@@ -1101,14 +1162,14 @@ namespace RedViewW10M
         private void UpdatePlayerActionButtons(GifItem item)
         {
             bool fav = _store.IsFavorite(item.Id);
-            PlayerFavBorder.Background = fav ? _palette.AccentBrush : new SolidColorBrush(Color.FromArgb(136, 0, 0, 0));
-            PlayerFavTxt.Text = fav ? "Saved" : "Fav";
+            PlayerFavBorder.Background = fav ? _palette.AccentBrush : new SolidColorBrush(Color.FromArgb(170, 0, 0, 0));
+            PlayerFavTxt.Text = fav ? "SAVED" : "FAV";
 
             bool sub = _store.IsSubscribed(item.UserName);
             PlayerFollowBorder.Background = sub ? _palette.SurfaceAltBrush : _palette.AccentBrush;
-            PlayerFollowTxt.Text = sub ? "Following" : "Follow";
+            PlayerFollowTxt.Text = sub ? "FOLLOWING" : "FOLLOW";
 
-            PlayerMuteTxt.Text = _isMuted ? "Mute" : "Snd";
+            PlayerMuteTxt.Text = _isMuted ? "MUTE" : "SND";
         }
 
         private void PlayerMedia_MediaOpened(object sender, RoutedEventArgs e)
@@ -1145,7 +1206,7 @@ namespace RedViewW10M
         {
             PlayerLoadingPanel.Visibility = Visibility.Visible;
             PlayerProgressRing.IsActive = false;
-            PlayerStatusTxt.Text = "Playback failed";
+            PlayerStatusTxt.Text = "PLAYBACK FAILED";
         }
 
         private void PlayerTimer_Tick(object sender, object e)
@@ -1224,7 +1285,7 @@ namespace RedViewW10M
         {
             _isMuted = !_isMuted;
             PlayerMedia.IsMuted = _isMuted;
-            PlayerMuteTxt.Text = _isMuted ? "Mute" : "Snd";
+            PlayerMuteTxt.Text = _isMuted ? "MUTE" : "SND";
         }
 
         private async void PlayerPrev_Click(object sender, RoutedEventArgs e)
@@ -1246,7 +1307,7 @@ namespace RedViewW10M
             bool fav = _store.ToggleFavorite(item);
             await _store.SaveAsync();
             UpdatePlayerActionButtons(item);
-            ShowToast(fav ? "Added to Favorites" : "Removed from Favorites");
+            ShowToast(fav ? "Saved to Favorites" : "Removed from Favorites");
         }
 
         private async void PlayerFollow_Click(object sender, RoutedEventArgs e)
@@ -1275,7 +1336,7 @@ namespace RedViewW10M
             AppSettings s = _store.Data.Settings;
             int idx = Array.IndexOf(QualityModes, s.VideoQuality);
             s.VideoQuality = QualityModes[(idx + 1) % QualityModes.Length];
-            PlayerQualityTxt.Text = s.VideoQuality;
+            PlayerQualityTxt.Text = s.VideoQuality.ToUpperInvariant();
             await _store.SaveAsync();
             ShowToast("Quality: " + s.VideoQuality);
             await PlayIndexAsync(_playerIndex);
@@ -1299,17 +1360,17 @@ namespace RedViewW10M
             if (_playerIndex < 0 || _playerIndex >= _playerItems.Count) return;
             GifItem item = _playerItems[_playerIndex];
             TagsSheetList.Children.Clear();
-            ExcludeCreatorBtnTxt.Text = "Exclude Creator @" + (item.UserName ?? "");
+            ExcludeCreatorBtnTxt.Text = "EXCLUDE CREATOR @" + (item.UserName ?? "").ToUpperInvariant();
 
             if (item.Tags == null || item.Tags.Count == 0)
             {
-                TagsSheetList.Children.Add(new TextBlock { Text = "No tags listed on this clip.", FontSize = 13, Foreground = _palette.TextSecondaryBrush });
+                TagsSheetList.Children.Add(new TextBlock { Text = "No tags listed on this clip.", FontSize = 12, Foreground = _palette.TextSecondaryBrush });
             }
             else
             {
                 foreach (string tag in item.Tags)
                 {
-                    Grid row = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+                    Grid row = new Grid { Margin = new Thickness(0, 0, 0, 6) };
                     row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                     row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
@@ -1323,9 +1384,10 @@ namespace RedViewW10M
                         Content = new Border
                         {
                             Background = _palette.SurfaceAltBrush,
-                            CornerRadius = new CornerRadius(10),
-                            Padding = new Thickness(12, 8, 12, 8),
-                            Child = new TextBlock { Text = "#" + tag, FontSize = 13, Foreground = new SolidColorBrush(Colors.White) }
+                            BorderBrush = _palette.BorderBrush,
+                            BorderThickness = new Thickness(1),
+                            Padding = new Thickness(10, 8, 10, 8),
+                            Child = new TextBlock { Text = "#" + tag, FontSize = 12, Foreground = new SolidColorBrush(Colors.White) }
                         }
                     };
                     string capturedTag = tag;
@@ -1343,20 +1405,21 @@ namespace RedViewW10M
                         Background = new SolidColorBrush(Colors.Transparent),
                         BorderThickness = new Thickness(0),
                         Padding = new Thickness(0),
-                        Margin = new Thickness(8, 0, 0, 0),
+                        Margin = new Thickness(6, 0, 0, 0),
                         Content = new Border
                         {
-                            Background = new SolidColorBrush(Color.FromArgb(255, 74, 28, 28)),
-                            CornerRadius = new CornerRadius(10),
+                            Background = new SolidColorBrush(Color.FromArgb(255, 58, 18, 22)),
+                            BorderBrush = _palette.AccentBrush,
+                            BorderThickness = new Thickness(1),
                             Padding = new Thickness(10, 8, 10, 8),
-                            Child = new TextBlock { Text = "Exclude", FontSize = 11, Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 138, 128)) }
+                            Child = new TextBlock { Text = "EXCLUDE", FontSize = 10, FontWeight = Windows.UI.Text.FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 138, 149)) }
                         }
                     };
                     blockTagBtn.Click += async (s, ev) =>
                     {
                         _store.AddExcludedTag(capturedTag);
                         await _store.SaveAsync();
-                        ShowToast("Excluded tag #" + capturedTag);
+                        ShowToast("Excluded #" + capturedTag);
                     };
                     Grid.SetColumn(blockTagBtn, 1);
                     row.Children.Add(blockTagBtn);
@@ -1385,7 +1448,7 @@ namespace RedViewW10M
             }
         }
 
-        // ==================== EXPLORE & NICHES ====================
+        // ==================== SEARCH ====================
         private async void ExploreSearch_Click(object sender, RoutedEventArgs e)
         {
             await OpenSearchAsync(ExploreSearchBox.Text);
@@ -1430,7 +1493,6 @@ namespace RedViewW10M
                         Background = _palette.SurfaceBrush,
                         BorderBrush = _palette.BorderBrush,
                         BorderThickness = new Thickness(1),
-                        CornerRadius = new CornerRadius(10),
                         Padding = new Thickness(12, 8, 12, 8),
                         Child = new TextBlock { Text = q, FontSize = 13, Foreground = _palette.TextPrimaryBrush }
                     }
@@ -1441,6 +1503,7 @@ namespace RedViewW10M
             }
         }
 
+        // ==================== NICHES DIRECTORY ====================
         private async void RefreshNiches_Click(object sender, RoutedEventArgs e)
         {
             await LoadNichesAsync();
@@ -1464,26 +1527,43 @@ namespace RedViewW10M
                         Background = _palette.SurfaceBrush,
                         BorderBrush = _palette.BorderBrush,
                         BorderThickness = new Thickness(1),
-                        CornerRadius = new CornerRadius(12),
-                        Padding = new Thickness(12, 10, 12, 10),
-                        Margin = new Thickness(0, 0, 0, 8)
+                        Padding = new Thickness(8),
+                        Margin = new Thickness(0, 0, 0, 6)
                     };
 
-                    StackPanel sp = new StackPanel();
+                    Grid g = new Grid();
+                    g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(60) });
+                    g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+                    Border thumb = new Border { Width = 56, Height = 56, Background = _palette.SurfaceAltBrush };
+                    if (!string.IsNullOrEmpty(n.ThumbnailUrl))
+                    {
+                        Image img = new Image { Stretch = Stretch.UniformToFill };
+                        img.Source = new BitmapImage { DecodePixelWidth = 120, UriSource = new Uri(n.ThumbnailUrl) };
+                        thumb.Child = img;
+                    }
+                    Grid.SetColumn(thumb, 0);
+                    g.Children.Add(thumb);
+
+                    StackPanel sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
                     sp.Children.Add(new TextBlock
                     {
                         Text = n.Name,
                         FontSize = 14,
-                        FontWeight = Windows.UI.Text.FontWeights.Bold,
+                        FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                         Foreground = _palette.TextPrimaryBrush
                     });
                     sp.Children.Add(new TextBlock
                     {
-                        Text = GifItem.FormatCount(n.Subscribers) + " members  •  " + GifItem.FormatCount(n.GifsCount) + " clips",
-                        FontSize = 11,
+                        Text = GifItem.FormatCount(n.Subscribers) + " MEMBERS  •  " + GifItem.FormatCount(n.GifsCount) + " CLIPS",
+                        FontSize = 10,
                         Foreground = _palette.TextSecondaryBrush,
-                        Margin = new Thickness(0, 2, 0, 0)
+                        Margin = new Thickness(0, 3, 0, 0)
                     });
+                    Grid.SetColumn(sp, 1);
+                    g.Children.Add(sp);
+
+                    card.Child = g;
 
                     Button tap = new Button
                     {
@@ -1494,7 +1574,6 @@ namespace RedViewW10M
                         HorizontalContentAlignment = HorizontalAlignment.Stretch,
                         Content = card
                     };
-                    card.Child = sp;
                     NicheItem captured = n;
                     tap.Click += async (s, e) => await OpenNicheAsync(captured);
                     NichesListPanel.Children.Add(tap);
@@ -1507,6 +1586,128 @@ namespace RedViewW10M
                 NichesListPanel.Children.Add(new TextBlock
                 {
                     Text = "Could not load niches: " + ex.Message,
+                    FontSize = 12,
+                    Foreground = _palette.TextSecondaryBrush,
+                    TextWrapping = TextWrapping.Wrap
+                });
+            }
+        }
+
+        // ==================== CREATORS DIRECTORY (1:1 REDGIFS CREATORS) ====================
+        private async void RefreshCreators_Click(object sender, RoutedEventArgs e)
+        {
+            await LoadCreatorsAsync();
+        }
+
+        private async Task LoadCreatorsAsync()
+        {
+            CreatorsListPanel.Children.Clear();
+            CreatorsProgressRing.Visibility = Visibility.Visible;
+            CreatorsProgressRing.IsActive = true;
+            try
+            {
+                List<CreatorProfile> creators = await _api.GetTrendingCreatorsAsync(1, 30);
+                CreatorsProgressRing.IsActive = false;
+                CreatorsProgressRing.Visibility = Visibility.Collapsed;
+
+                foreach (CreatorProfile c in creators)
+                {
+                    Border card = new Border
+                    {
+                        Background = _palette.SurfaceBrush,
+                        BorderBrush = _palette.BorderBrush,
+                        BorderThickness = new Thickness(1),
+                        Padding = new Thickness(8),
+                        Margin = new Thickness(0, 0, 0, 6)
+                    };
+
+                    Grid g = new Grid();
+                    g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(54) });
+                    g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                    g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                    Border avatar = new Border { Width = 50, Height = 50, Background = _palette.AccentBrush };
+                    if (!string.IsNullOrEmpty(c.ProfileImageUrl))
+                    {
+                        Image img = new Image { Stretch = Stretch.UniformToFill };
+                        img.Source = new BitmapImage { DecodePixelWidth = 100, UriSource = new Uri(c.ProfileImageUrl) };
+                        avatar.Child = img;
+                    }
+                    else
+                    {
+                        string initial = !string.IsNullOrEmpty(c.UserName) ? c.UserName.Substring(0, 1).ToUpperInvariant() : "R";
+                        avatar.Child = new TextBlock { Text = initial, FontSize = 20, FontWeight = Windows.UI.Text.FontWeights.Bold, Foreground = new SolidColorBrush(Colors.White), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                    }
+                    Grid.SetColumn(avatar, 0);
+                    g.Children.Add(avatar);
+
+                    StackPanel info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 8, 0) };
+                    info.Children.Add(new TextBlock
+                    {
+                        Text = "@" + c.UserName + (c.Verified ? " [V]" : ""),
+                        FontSize = 14,
+                        FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                        Foreground = _palette.TextPrimaryBrush,
+                        TextTrimming = TextTrimming.CharacterEllipsis
+                    });
+                    info.Children.Add(new TextBlock
+                    {
+                        Text = GifItem.FormatCount(c.Followers) + " FOLLOWERS  •  " + GifItem.FormatCount(c.Views) + " VIEWS",
+                        FontSize = 10,
+                        Foreground = _palette.TextSecondaryBrush,
+                        Margin = new Thickness(0, 3, 0, 0)
+                    });
+
+                    Button openProfileBtn = new Button
+                    {
+                        Background = new SolidColorBrush(Colors.Transparent),
+                        BorderThickness = new Thickness(0),
+                        Padding = new Thickness(0),
+                        HorizontalAlignment = HorizontalAlignment.Stretch,
+                        HorizontalContentAlignment = HorizontalAlignment.Left,
+                        Content = info
+                    };
+                    string capturedUser = c.UserName;
+                    openProfileBtn.Click += async (s, e) => await OpenCreatorAsync(capturedUser);
+                    Grid.SetColumn(openProfileBtn, 1);
+                    g.Children.Add(openProfileBtn);
+
+                    bool isSub = _store.IsSubscribed(c.UserName);
+                    Border followBox = new Border
+                    {
+                        Background = isSub ? _palette.SurfaceAltBrush : _palette.AccentBrush,
+                        Padding = new Thickness(10, 6, 10, 6),
+                        Child = new TextBlock { Text = isSub ? "FOLLOWING" : "FOLLOW", FontSize = 10, FontWeight = Windows.UI.Text.FontWeights.Bold, Foreground = new SolidColorBrush(Colors.White) }
+                    };
+                    Button followBtn = new Button
+                    {
+                        Background = new SolidColorBrush(Colors.Transparent),
+                        BorderThickness = new Thickness(0),
+                        Padding = new Thickness(0),
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Content = followBox
+                    };
+                    followBtn.Click += async (s, e) =>
+                    {
+                        bool nowSub = _store.ToggleSubscription(capturedUser);
+                        await _store.SaveAsync();
+                        followBox.Background = nowSub ? _palette.SurfaceAltBrush : _palette.AccentBrush;
+                        ((TextBlock)followBox.Child).Text = nowSub ? "FOLLOWING" : "FOLLOW";
+                    };
+                    Grid.SetColumn(followBtn, 2);
+                    g.Children.Add(followBtn);
+
+                    card.Child = g;
+                    CreatorsListPanel.Children.Add(card);
+                }
+            }
+            catch (Exception ex)
+            {
+                CreatorsProgressRing.IsActive = false;
+                CreatorsProgressRing.Visibility = Visibility.Collapsed;
+                CreatorsListPanel.Children.Add(new TextBlock
+                {
+                    Text = "Could not load creators: " + ex.Message,
                     FontSize = 12,
                     Foreground = _palette.TextSecondaryBrush,
                     TextWrapping = TextWrapping.Wrap
@@ -1532,27 +1733,19 @@ namespace RedViewW10M
                     Background = _palette.SurfaceBrush,
                     BorderBrush = _palette.BorderBrush,
                     BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(10),
                     Padding = new Thickness(8),
-                    Margin = new Thickness(0, 0, 0, 8)
+                    Margin = new Thickness(0, 0, 0, 6)
                 };
 
                 Grid g = new Grid();
-                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(76) });
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(74) });
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-                Border thumbBox = new Border
-                {
-                    Width = 72,
-                    Height = 72,
-                    CornerRadius = new CornerRadius(8),
-                    Background = _palette.SurfaceAltBrush
-                };
+                Border thumbBox = new Border { Width = 70, Height = 70, Background = _palette.SurfaceAltBrush };
                 if (!string.IsNullOrEmpty(item.BestThumbUrl))
                 {
                     Image img = new Image { Stretch = Stretch.UniformToFill };
-                    BitmapImage bmp = new BitmapImage { DecodePixelWidth = 160, UriSource = new Uri(item.BestThumbUrl) };
-                    img.Source = bmp;
+                    img.Source = new BitmapImage { DecodePixelWidth = 160, UriSource = new Uri(item.BestThumbUrl) };
                     thumbBox.Child = img;
                 }
                 Grid.SetColumn(thumbBox, 0);
@@ -1568,8 +1761,8 @@ namespace RedViewW10M
                 });
                 meta.Children.Add(new TextBlock
                 {
-                    Text = item.DurationText + "  •  " + GifItem.FormatCount(item.Likes) + " likes  •  " + GifItem.FormatCount(item.Views) + " views",
-                    FontSize = 11,
+                    Text = item.DurationText + "  •  " + GifItem.FormatCount(item.Likes) + " LIKES  •  " + GifItem.FormatCount(item.Views) + " VIEWS",
+                    FontSize = 10,
                     Foreground = _palette.TextSecondaryBrush,
                     Margin = new Thickness(0, 2, 0, 0)
                 });
@@ -1578,7 +1771,7 @@ namespace RedViewW10M
                     meta.Children.Add(new TextBlock
                     {
                         Text = string.Join("  ", item.Tags.Take(3).Select(t => "#" + t)),
-                        FontSize = 11,
+                        FontSize = 10,
                         Foreground = _palette.AccentBrush,
                         TextTrimming = TextTrimming.CharacterEllipsis,
                         Margin = new Thickness(0, 3, 0, 0)
@@ -1614,14 +1807,13 @@ namespace RedViewW10M
             ApiUrlBox.Text = s.ApiBaseUrl;
             _suppressToggleEvents = false;
 
-            // Theme pills (2 rows)
             ThemeButtonsPanel.Children.Clear();
             StackPanel row1 = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
             StackPanel row2 = new StackPanel { Orientation = Orientation.Horizontal };
             for (int i = 0; i < ThemeService.AllThemes.Length; i++)
             {
                 string tName = ThemeService.AllThemes[i];
-                Button b = MakeOptionPill(tName, s.Theme == tName, async () =>
+                Button b = MakeMetroOptionTile(tName, s.Theme == tName, async () =>
                 {
                     _store.Data.Settings.Theme = tName;
                     await _store.SaveAsync();
@@ -1633,13 +1825,13 @@ namespace RedViewW10M
             ThemeButtonsPanel.Children.Add(row1);
             ThemeButtonsPanel.Children.Add(row2);
 
-            // Default Feed
             DefaultFeedPanel.Children.Clear();
             string[] feeds = new string[] { "Global", "Subscriptions", "Favorites" };
-            foreach (string f in feeds)
+            string[] feedLabels = new string[] { "For You", "Following", "Saved" };
+            for (int i = 0; i < feeds.Length; i++)
             {
-                string captured = f;
-                DefaultFeedPanel.Children.Add(MakeOptionPill(f, s.DefaultFeed == f, async () =>
+                string captured = feeds[i];
+                DefaultFeedPanel.Children.Add(MakeMetroOptionTile(feedLabels[i], s.DefaultFeed == captured, async () =>
                 {
                     _store.Data.Settings.DefaultFeed = captured;
                     await _store.SaveAsync();
@@ -1647,12 +1839,12 @@ namespace RedViewW10M
                 }));
             }
 
-            // Default Layout
             LayoutOptionsPanel.Children.Clear();
             foreach (string l in LayoutModes)
             {
                 string captured = l;
-                LayoutOptionsPanel.Children.Add(MakeOptionPill(l, s.LayoutMode == l, async () =>
+                string label = l == "Staggered" ? "Masonry" : (l == "Fullscreen" ? "Feed" : l);
+                LayoutOptionsPanel.Children.Add(MakeMetroOptionTile(label, s.LayoutMode == l, async () =>
                 {
                     _store.Data.Settings.LayoutMode = captured;
                     await _store.SaveAsync();
@@ -1661,13 +1853,12 @@ namespace RedViewW10M
                 }));
             }
 
-            // Grid Columns
             ColumnsOptionsPanel.Children.Clear();
             int[] cols = new int[] { 2, 3, 4 };
             foreach (int c in cols)
             {
                 int captured = c;
-                ColumnsOptionsPanel.Children.Add(MakeOptionPill(c + " Cols", s.GridColumns == c, async () =>
+                ColumnsOptionsPanel.Children.Add(MakeMetroOptionTile(c + " Cols", s.GridColumns == c, async () =>
                 {
                     _store.Data.Settings.GridColumns = captured;
                     await _store.SaveAsync();
@@ -1676,12 +1867,11 @@ namespace RedViewW10M
                 }));
             }
 
-            // Video Quality
             QualityOptionsPanel.Children.Clear();
             foreach (string q in QualityModes)
             {
                 string captured = q;
-                QualityOptionsPanel.Children.Add(MakeOptionPill(q, s.VideoQuality == q, async () =>
+                QualityOptionsPanel.Children.Add(MakeMetroOptionTile(q, s.VideoQuality == q, async () =>
                 {
                     _store.Data.Settings.VideoQuality = captured;
                     await _store.SaveAsync();
@@ -1689,11 +1879,10 @@ namespace RedViewW10M
                 }));
             }
 
-            // Excluded Tags
             ExcludedTagsPanel.Children.Clear();
             if (_store.Data.ExcludedTags.Count == 0)
             {
-                ExcludedTagsPanel.Children.Add(new TextBlock { Text = "None. Tap Tags in the player to exclude any tag.", FontSize = 12, Foreground = _palette.TextSecondaryBrush });
+                ExcludedTagsPanel.Children.Add(new TextBlock { Text = "None. Tap TAGS in the player to exclude any tag.", FontSize = 12, Foreground = _palette.TextSecondaryBrush });
             }
             else
             {
@@ -1709,11 +1898,10 @@ namespace RedViewW10M
                 }
             }
 
-            // Excluded Creators
             ExcludedCreatorsPanel.Children.Clear();
             if (_store.Data.ExcludedCreators.Count == 0)
             {
-                ExcludedCreatorsPanel.Children.Add(new TextBlock { Text = "None. Tap Tags in the player to exclude a creator.", FontSize = 12, Foreground = _palette.TextSecondaryBrush });
+                ExcludedCreatorsPanel.Children.Add(new TextBlock { Text = "None. Tap TAGS in the player to exclude a creator.", FontSize = 12, Foreground = _palette.TextSecondaryBrush });
             }
             else
             {
@@ -1730,7 +1918,7 @@ namespace RedViewW10M
             }
         }
 
-        private Button MakeOptionPill(string label, bool active, Action onClick)
+        private Button MakeMetroOptionTile(string label, bool active, Action onClick)
         {
             Button btn = new Button
             {
@@ -1740,14 +1928,15 @@ namespace RedViewW10M
                 Margin = new Thickness(0, 0, 6, 0),
                 Content = new Border
                 {
-                    Background = active ? _palette.AccentBrush : _palette.SurfaceAltBrush,
-                    CornerRadius = new CornerRadius(12),
+                    Background = active ? _palette.AccentBrush : _palette.SurfaceBrush,
+                    BorderBrush = active ? _palette.AccentBrush : _palette.BorderBrush,
+                    BorderThickness = new Thickness(1),
                     Padding = new Thickness(10, 6, 10, 6),
                     Child = new TextBlock
                     {
-                        Text = label,
-                        FontSize = 12,
-                        FontWeight = active ? Windows.UI.Text.FontWeights.Bold : Windows.UI.Text.FontWeights.Normal,
+                        Text = label.ToUpperInvariant(),
+                        FontSize = 11,
+                        FontWeight = active ? Windows.UI.Text.FontWeights.Bold : Windows.UI.Text.FontWeights.SemiBold,
                         Foreground = active ? new SolidColorBrush(Colors.White) : _palette.TextPrimaryBrush
                     }
                 }
@@ -1767,7 +1956,6 @@ namespace RedViewW10M
                 Background = _palette.SurfaceBrush,
                 BorderBrush = _palette.BorderBrush,
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(8),
                 Padding = new Thickness(10, 6, 10, 6),
                 Child = new TextBlock { Text = label, FontSize = 12, Foreground = _palette.TextPrimaryBrush }
             };
@@ -1783,9 +1971,10 @@ namespace RedViewW10M
                 Content = new Border
                 {
                     Background = _palette.SurfaceAltBrush,
-                    CornerRadius = new CornerRadius(8),
+                    BorderBrush = _palette.BorderBrush,
+                    BorderThickness = new Thickness(1),
                     Padding = new Thickness(10, 6, 10, 6),
-                    Child = new TextBlock { Text = "Remove", FontSize = 11, Foreground = _palette.AccentBrush }
+                    Child = new TextBlock { Text = "REMOVE", FontSize = 10, FontWeight = Windows.UI.Text.FontWeights.Bold, Foreground = _palette.AccentBrush }
                 }
             };
             rm.Click += (s, e) => onRemove();

@@ -54,8 +54,9 @@ namespace RedViewW10M.Services
 
         public async Task<string> EnsureTokenAsync(bool forceRefresh = false)
         {
+            // RedGIFs temporary tokens expire ~10 mins; refresh every 8 mins proactively
             if (!forceRefresh && !string.IsNullOrEmpty(_bearerToken) &&
-                (DateTime.UtcNow - _tokenFetchedAt).TotalMinutes < 45)
+                (DateTime.UtcNow - _tokenFetchedAt).TotalMinutes < 8)
             {
                 return _bearerToken;
             }
@@ -64,7 +65,7 @@ namespace RedViewW10M.Services
             try
             {
                 if (!forceRefresh && !string.IsNullOrEmpty(_bearerToken) &&
-                    (DateTime.UtcNow - _tokenFetchedAt).TotalMinutes < 45)
+                    (DateTime.UtcNow - _tokenFetchedAt).TotalMinutes < 8)
                 {
                     return _bearerToken;
                 }
@@ -182,6 +183,60 @@ namespace RedViewW10M.Services
             {
             }
             return p;
+        }
+
+        public async Task<List<CreatorProfile>> GetTrendingCreatorsAsync(int page = 1, int count = 30)
+        {
+            List<CreatorProfile> list = new List<CreatorProfile>();
+            try
+            {
+                JsonObject root = await GetJsonAsync("/creators/search/best?order=trending&count=" + count + "&page=" + page);
+                JsonArray arr = JsonUtil.GetArray(root, "items") ?? JsonUtil.GetArray(root, "creators") ?? JsonUtil.GetArray(root, "users");
+                if (arr != null)
+                {
+                    for (int i = 0; i < arr.Count; i++)
+                    {
+                        if (arr[i].ValueType != JsonValueType.Object) continue;
+                        JsonObject o = arr[i].GetObject();
+                        CreatorProfile p = new CreatorProfile();
+                        p.UserName = JsonUtil.GetString(o, "username");
+                        if (string.IsNullOrEmpty(p.UserName)) p.UserName = JsonUtil.GetString(o, "userName");
+                        p.Name = JsonUtil.GetString(o, "name", p.UserName);
+                        p.Description = JsonUtil.GetString(o, "description");
+                        p.Followers = (long)JsonUtil.GetDouble(o, "followers", 0);
+                        p.GifsCount = (long)JsonUtil.GetDouble(o, "gifs", 0);
+                        p.Views = (long)JsonUtil.GetDouble(o, "views", 0);
+                        p.Verified = JsonUtil.GetBool(o, "verified", false);
+                        p.ProfileImageUrl = JsonUtil.GetString(o, "profileImageUrl");
+                        if (!string.IsNullOrEmpty(p.UserName)) list.Add(p);
+                    }
+                }
+            }
+            catch
+            {
+            }
+
+            // Guaranteed fallback: extract trending creators from the live trending feed
+            if (list.Count == 0)
+            {
+                List<GifItem> feed = await GetGlobalFeedAsync("trending", page, 40);
+                HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (GifItem g in feed)
+                {
+                    if (string.IsNullOrEmpty(g.UserName) || seen.Contains(g.UserName)) continue;
+                    seen.Add(g.UserName);
+                    list.Add(new CreatorProfile
+                    {
+                        UserName = g.UserName,
+                        Name = g.UserName,
+                        Views = g.Views,
+                        Followers = g.Likes,
+                        Verified = g.Verified,
+                        ProfileImageUrl = !string.IsNullOrEmpty(g.AvatarUrl) ? g.AvatarUrl : g.BestThumbUrl
+                    });
+                }
+            }
+            return list;
         }
 
         public async Task<List<NicheItem>> GetNichesAsync(int page = 1, int count = 30)
