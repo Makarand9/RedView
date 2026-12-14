@@ -1,0 +1,506 @@
+<Page
+    x:Class="RedViewW10M.MainPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="#000000"
+    RequestedTheme="Dark">
+
+    <Grid x:Name="RootGrid" Background="#000000">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- TOP BAR -->
+        <Border x:Name="TopBarBorder" Grid.Row="0" Background="#101013" BorderBrush="#26262E" BorderThickness="0,0,0,1" Padding="8,6,8,6">
+            <Grid>
+                <!-- Normal Feed Tabs Header -->
+                <Grid x:Name="FeedTabsHeader">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Row 0: Feed Tabs -->
+                    <Grid Grid.Row="0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Button x:Name="TabGlobalBtn" Grid.Column="0" Background="Transparent" BorderThickness="0" Padding="2" HorizontalAlignment="Stretch" Click="TabGlobal_Click">
+                            <Border x:Name="TabGlobalPill" Background="#E53935" CornerRadius="14" Padding="6,6">
+                                <TextBlock x:Name="TabGlobalTxt" Text="Global" FontSize="13" FontWeight="SemiBold" Foreground="#FFFFFF" HorizontalAlignment="Center" />
+                            </Border>
+                        </Button>
+
+                        <Button x:Name="TabSubsBtn" Grid.Column="1" Background="Transparent" BorderThickness="0" Padding="2" HorizontalAlignment="Stretch" Click="TabSubs_Click">
+                            <Border x:Name="TabSubsPill" Background="Transparent" CornerRadius="14" Padding="6,6">
+                                <TextBlock x:Name="TabSubsTxt" Text="Subs" FontSize="13" FontWeight="SemiBold" Foreground="#9E9EAA" HorizontalAlignment="Center" />
+                            </Border>
+                        </Button>
+
+                        <Button x:Name="TabFavsBtn" Grid.Column="2" Background="Transparent" BorderThickness="0" Padding="2" HorizontalAlignment="Stretch" Click="TabFavs_Click">
+                            <Border x:Name="TabFavsPill" Background="Transparent" CornerRadius="14" Padding="6,6">
+                                <TextBlock x:Name="TabFavsTxt" Text="Favorites" FontSize="13" FontWeight="SemiBold" Foreground="#9E9EAA" HorizontalAlignment="Center" />
+                            </Border>
+                        </Button>
+                    </Grid>
+
+                    <!-- Row 1: Compact Controls (Layout / Columns / Sort / Refresh) -->
+                    <Grid Grid.Row="1" Margin="0,6,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <Button x:Name="LayoutCycleBtn" Grid.Column="0" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,6,0" Click="LayoutCycle_Click">
+                            <Border x:Name="LayoutCycleBorder" Background="#1C1C22" CornerRadius="12" Padding="10,4">
+                                <TextBlock x:Name="LayoutCycleTxt" Text="Staggered 2c" FontSize="12" Foreground="#FFFFFF" />
+                            </Border>
+                        </Button>
+
+                        <Button x:Name="SortCycleBtn" Grid.Column="1" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,6,0" Click="SortCycle_Click">
+                            <Border x:Name="SortCycleBorder" Background="#1C1C22" CornerRadius="12" Padding="10,4">
+                                <TextBlock x:Name="SortCycleTxt" Text="Trending" FontSize="12" Foreground="#FFFFFF" />
+                            </Border>
+                        </Button>
+
+                        <TextBlock x:Name="FeedCountTxt" Grid.Column="2" Text="" FontSize="11" Foreground="#9E9EAA" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,8,0" />
+
+                        <Button x:Name="RefreshFeedBtn" Grid.Column="3" Background="Transparent" BorderThickness="0" Padding="0" Click="RefreshFeed_Click">
+                            <Border x:Name="RefreshFeedBorder" Background="#1C1C22" CornerRadius="12" Padding="10,4">
+                                <TextBlock Text="Refresh" FontSize="12" Foreground="#FFFFFF" />
+                            </Border>
+                        </Button>
+                    </Grid>
+                </Grid>
+
+                <!-- Drill-Down Context Header (Search / Creator / Niche) -->
+                <Grid x:Name="ContextHeader" Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <Button x:Name="ContextBackBtn" Grid.Column="0" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,8,0" Click="ContextBack_Click">
+                        <Border Background="#1C1C22" CornerRadius="14" Width="32" Height="32">
+                            <TextBlock Text="&lt;" FontSize="16" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </Button>
+
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock x:Name="ContextTitleTxt" Text="" FontSize="15" FontWeight="Bold" Foreground="#FFFFFF" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="ContextSubTxt" Text="" FontSize="11" Foreground="#9E9EAA" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+
+                    <Button x:Name="ContextActionBtn" Grid.Column="2" Background="Transparent" BorderThickness="0" Padding="0" Margin="6,0,0,0" Visibility="Collapsed" Click="ContextAction_Click">
+                        <Border x:Name="ContextActionBorder" Background="#E53935" CornerRadius="12" Padding="10,5">
+                            <TextBlock x:Name="ContextActionTxt" Text="Follow" FontSize="12" FontWeight="SemiBold" Foreground="#FFFFFF" />
+                        </Border>
+                    </Button>
+
+                    <Button x:Name="ContextSortBtn" Grid.Column="3" Background="Transparent" BorderThickness="0" Padding="0" Margin="6,0,0,0" Click="SortCycle_Click">
+                        <Border Background="#1C1C22" CornerRadius="12" Padding="8,5">
+                            <TextBlock x:Name="ContextSortTxt" Text="Trending" FontSize="11" Foreground="#FFFFFF" />
+                        </Border>
+                    </Button>
+                </Grid>
+
+                <!-- Simple Section Title Header (Explore / History / Settings) -->
+                <Grid x:Name="SimpleTitleHeader" Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="SimpleTitleTxt" Grid.Column="0" Text="Explore" FontSize="18" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center" Margin="4,2" />
+                    <Button x:Name="SimpleHeaderActionBtn" Grid.Column="1" Background="Transparent" BorderThickness="0" Padding="0" Visibility="Collapsed" Click="SimpleHeaderAction_Click">
+                        <Border Background="#1C1C22" CornerRadius="12" Padding="10,5">
+                            <TextBlock x:Name="SimpleHeaderActionTxt" Text="Clear" FontSize="12" Foreground="#FFFFFF" />
+                        </Border>
+                    </Button>
+                </Grid>
+            </Grid>
+        </Border>
+
+        <!-- MAIN CONTENT HOST -->
+        <Grid Grid.Row="1">
+            <!-- 1. FEED VIEW -->
+            <Grid x:Name="FeedViewContainer" Visibility="Visible">
+                <ScrollViewer x:Name="FeedScrollViewer" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="6,6,6,18">
+                        <Grid x:Name="FeedItemsHost" />
+
+                        <Button x:Name="LoadMoreBtn" Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Stretch" Margin="4,12,4,4" Visibility="Collapsed" Click="LoadMore_Click">
+                            <Border x:Name="LoadMoreBorder" Background="#1C1C22" CornerRadius="16" Padding="12,10">
+                                <TextBlock x:Name="LoadMoreTxt" Text="Load More Clips" FontSize="13" FontWeight="SemiBold" Foreground="#FFFFFF" HorizontalAlignment="Center" />
+                            </Border>
+                        </Button>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Loading / Empty / Error Overlay for Feed -->
+                <StackPanel x:Name="FeedStatePanel" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24" Visibility="Collapsed">
+                    <ProgressRing x:Name="FeedProgressRing" Width="38" Height="38" IsActive="False" Foreground="#E53935" HorizontalAlignment="Center" Margin="0,0,0,10" />
+                    <TextBlock x:Name="FeedStateTitleTxt" Text="" FontSize="15" FontWeight="SemiBold" Foreground="#FFFFFF" TextAlignment="Center" TextWrapping="Wrap" />
+                    <TextBlock x:Name="FeedStateSubTxt" Text="" FontSize="12" Foreground="#9E9EAA" TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,12" />
+                    <Button x:Name="FeedRetryBtn" Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Center" Visibility="Collapsed" Click="RefreshFeed_Click">
+                        <Border Background="#E53935" CornerRadius="16" Padding="18,8">
+                            <TextBlock Text="Retry" FontSize="13" FontWeight="SemiBold" Foreground="#FFFFFF" />
+                        </Border>
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <!-- 2. EXPLORE & SEARCH VIEW -->
+            <ScrollViewer x:Name="ExploreViewContainer" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="10,10,10,20">
+                    <!-- Search Bar -->
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="ExploreSearchBox" Grid.Column="0" PlaceholderText="Search tags, keywords, or @creator..." KeyDown="ExploreSearchBox_KeyDown" Margin="0,0,6,0" />
+                        <Button x:Name="ExploreSearchBtn" Grid.Column="1" Background="Transparent" BorderThickness="0" Padding="0" Click="ExploreSearch_Click">
+                            <Border x:Name="ExploreSearchBtnBorder" Background="#E53935" CornerRadius="10" Padding="14,8">
+                                <TextBlock Text="Go" FontSize="13" FontWeight="Bold" Foreground="#FFFFFF" />
+                            </Border>
+                        </Button>
+                    </Grid>
+
+                    <!-- Recent Searches -->
+                    <Grid x:Name="RecentSearchesHeader" Visibility="Collapsed" Margin="0,4,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="RECENT SEARCHES" FontSize="11" FontWeight="Bold" Foreground="#9E9EAA" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Background="Transparent" BorderThickness="0" Padding="4,2" Click="ClearSearchHistory_Click">
+                            <TextBlock Text="Clear" FontSize="11" Foreground="#E53935" />
+                        </Button>
+                    </Grid>
+                    <StackPanel x:Name="RecentSearchesPanel" Margin="0,0,0,12" />
+
+                    <!-- Niches Section -->
+                    <Grid Margin="0,4,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="POPULAR NICHES" FontSize="11" FontWeight="Bold" Foreground="#9E9EAA" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Background="Transparent" BorderThickness="0" Padding="4,2" Click="RefreshNiches_Click">
+                            <TextBlock Text="Reload" FontSize="11" Foreground="#E53935" />
+                        </Button>
+                    </Grid>
+                    <ProgressRing x:Name="NichesProgressRing" Width="30" Height="30" IsActive="False" Foreground="#E53935" HorizontalAlignment="Center" Margin="0,10" Visibility="Collapsed" />
+                    <StackPanel x:Name="NichesListPanel" />
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- 3. WATCH HISTORY VIEW -->
+            <ScrollViewer x:Name="HistoryViewContainer" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="8,8,8,20">
+                    <TextBlock x:Name="HistoryEmptyTxt" Text="No watch history yet. Clips you play appear here locally." FontSize="13" Foreground="#9E9EAA" TextAlignment="Center" TextWrapping="Wrap" Margin="20,40" Visibility="Collapsed" />
+                    <StackPanel x:Name="HistoryListPanel" />
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- 4. SETTINGS VIEW -->
+            <ScrollViewer x:Name="SettingsViewContainer" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="12,10,12,24">
+                    <!-- Themes -->
+                    <TextBlock Text="THEME" FontSize="11" FontWeight="Bold" Foreground="#9E9EAA" Margin="0,4,0,6" />
+                    <StackPanel x:Name="ThemeButtonsPanel" Margin="0,0,0,14" />
+
+                    <!-- Default Feed -->
+                    <TextBlock Text="DEFAULT FEED" FontSize="11" FontWeight="Bold" Foreground="#9E9EAA" Margin="0,4,0,6" />
+                    <StackPanel x:Name="DefaultFeedPanel" Orientation="Horizontal" Margin="0,0,0,14" />
+
+                    <!-- Layout & Columns -->
+                    <TextBlock Text="DEFAULT LAYOUT" FontSize="11" FontWeight="Bold" Foreground="#9E9EAA" Margin="0,4,0,6" />
+                    <StackPanel x:Name="LayoutOptionsPanel" Orientation="Horizontal" Margin="0,0,0,10" />
+
+                    <TextBlock Text="GRID COLUMNS" FontSize="11" FontWeight="Bold" Foreground="#9E9EAA" Margin="0,4,0,6" />
+                    <StackPanel x:Name="ColumnsOptionsPanel" Orientation="Horizontal" Margin="0,0,0,14" />
+
+                    <!-- Video Quality -->
+                    <TextBlock Text="VIDEO QUALITY" FontSize="11" FontWeight="Bold" Foreground="#9E9EAA" Margin="0,4,0,6" />
+                    <StackPanel x:Name="QualityOptionsPanel" Orientation="Horizontal" Margin="0,0,0,14" />
+
+                    <!-- Playback Toggles -->
+                    <TextBlock Text="PLAYBACK" FontSize="11" FontWeight="Bold" Foreground="#9E9EAA" Margin="0,4,0,6" />
+                    <ToggleSwitch x:Name="AutoScrollToggle" Header="Auto-scroll to next clip when video ends" Toggled="SettingsToggle_Changed" Margin="0,0,0,6" />
+                    <ToggleSwitch x:Name="StartMutedToggle" Header="Start videos muted" Toggled="SettingsToggle_Changed" Margin="0,0,0,6" />
+                    <ToggleSwitch x:Name="RandomizeFavsToggle" Header="Randomize Favorites order" Toggled="SettingsToggle_Changed" Margin="0,0,0,14" />
+
+                    <!-- Excluded Tags & Creators -->
+                    <TextBlock Text="EXCLUDED TAGS" FontSize="11" FontWeight="Bold" Foreground="#9E9EAA" Margin="0,4,0,6" />
+                    <StackPanel x:Name="ExcludedTagsPanel" Margin="0,0,0,12" />
+
+                    <TextBlock Text="EXCLUDED CREATORS" FontSize="11" FontWeight="Bold" Foreground="#9E9EAA" Margin="0,4,0,6" />
+                    <StackPanel x:Name="ExcludedCreatorsPanel" Margin="0,0,0,14" />
+
+                    <!-- Data & Backup -->
+                    <TextBlock Text="LOCAL DATA &amp; BACKUP" FontSize="11" FontWeight="Bold" Foreground="#9E9EAA" Margin="0,4,0,8" />
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button Grid.Column="0" Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Stretch" Margin="0,0,4,0" Click="ExportData_Click">
+                            <Border Background="#1C1C22" CornerRadius="10" Padding="10,10">
+                                <TextBlock Text="Export JSON" FontSize="12" FontWeight="SemiBold" Foreground="#FFFFFF" HorizontalAlignment="Center" />
+                            </Border>
+                        </Button>
+                        <Button Grid.Column="1" Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Stretch" Margin="4,0,0,0" Click="ImportData_Click">
+                            <Border Background="#1C1C22" CornerRadius="10" Padding="10,10">
+                                <TextBlock Text="Import JSON" FontSize="12" FontWeight="SemiBold" Foreground="#FFFFFF" HorizontalAlignment="Center" />
+                            </Border>
+                        </Button>
+                    </Grid>
+
+                    <Button Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Stretch" Margin="0,0,0,14" Click="ClearCache_Click">
+                        <Border Background="#1C1C22" CornerRadius="10" Padding="10,10">
+                            <TextBlock x:Name="ClearCacheTxt" Text="Clear Video Cache" FontSize="12" Foreground="#FFFFFF" HorizontalAlignment="Center" />
+                        </Border>
+                    </Button>
+
+                    <!-- API Endpoint -->
+                    <TextBlock Text="API BASE URL" FontSize="11" FontWeight="Bold" Foreground="#9E9EAA" Margin="0,4,0,6" />
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="ApiUrlBox" Grid.Column="0" Text="https://api.redgifs.com/v2" Margin="0,0,6,0" />
+                        <Button Grid.Column="1" Background="Transparent" BorderThickness="0" Padding="0" Click="SaveApiUrl_Click">
+                            <Border Background="#E53935" CornerRadius="10" Padding="12,8">
+                                <TextBlock Text="Save" FontSize="12" FontWeight="SemiBold" Foreground="#FFFFFF" />
+                            </Border>
+                        </Button>
+                    </Grid>
+
+                    <TextBlock x:Name="SettingsStatusTxt" Text="RedView for Windows 10 Mobile v0.0.1.0" FontSize="11" Foreground="#9E9EAA" TextWrapping="Wrap" Margin="0,4,0,0" />
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- BOTTOM NAVIGATION BAR -->
+        <Border x:Name="BottomNavBorder" Grid.Row="2" Background="#101013" BorderBrush="#26262E" BorderThickness="0,1,0,0" Padding="4,6">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Button Grid.Column="0" Background="Transparent" BorderThickness="0" Padding="2" HorizontalAlignment="Stretch" Click="NavFeed_Click">
+                    <StackPanel HorizontalAlignment="Center">
+                        <TextBlock x:Name="NavFeedTxt" Text="Feed" FontSize="13" FontWeight="Bold" Foreground="#E53935" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+
+                <Button Grid.Column="1" Background="Transparent" BorderThickness="0" Padding="2" HorizontalAlignment="Stretch" Click="NavExplore_Click">
+                    <StackPanel HorizontalAlignment="Center">
+                        <TextBlock x:Name="NavExploreTxt" Text="Explore" FontSize="13" FontWeight="SemiBold" Foreground="#9E9EAA" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+
+                <Button Grid.Column="2" Background="Transparent" BorderThickness="0" Padding="2" HorizontalAlignment="Stretch" Click="NavHistory_Click">
+                    <StackPanel HorizontalAlignment="Center">
+                        <TextBlock x:Name="NavHistoryTxt" Text="History" FontSize="13" FontWeight="SemiBold" Foreground="#9E9EAA" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+
+                <Button Grid.Column="3" Background="Transparent" BorderThickness="0" Padding="2" HorizontalAlignment="Stretch" Click="NavSettings_Click">
+                    <StackPanel HorizontalAlignment="Center">
+                        <TextBlock x:Name="NavSettingsTxt" Text="Settings" FontSize="13" FontWeight="SemiBold" Foreground="#9E9EAA" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+        </Border>
+
+        <!-- FULLSCREEN VERTICAL SWIPE PLAYER OVERLAY -->
+        <Grid x:Name="FullscreenOverlay" Grid.RowSpan="3" Background="#000000" Visibility="Collapsed"
+              ManipulationMode="TranslateY" ManipulationCompleted="Player_ManipulationCompleted">
+            <!-- Aspect-ratio safe poster + hardware MediaElement -->
+            <Image x:Name="PlayerPosterImage" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <MediaElement x:Name="PlayerMedia" Stretch="Uniform" AutoPlay="True" IsLooping="False"
+                          HorizontalAlignment="Center" VerticalAlignment="Center"
+                          MediaOpened="PlayerMedia_MediaOpened"
+                          MediaEnded="PlayerMedia_MediaEnded"
+                          MediaFailed="PlayerMedia_MediaFailed"
+                          Tapped="PlayerSurface_Tapped" />
+
+            <!-- Buffering Ring -->
+            <StackPanel x:Name="PlayerLoadingPanel" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed">
+                <ProgressRing x:Name="PlayerProgressRing" Width="44" Height="44" IsActive="False" Foreground="#E53935" />
+                <TextBlock x:Name="PlayerStatusTxt" Text="Loading clip..." FontSize="12" Foreground="#FFFFFF" HorizontalAlignment="Center" Margin="0,8,0,0" />
+            </StackPanel>
+
+            <!-- Top Overlay Bar -->
+            <Border x:Name="PlayerTopBar" VerticalAlignment="Top" Padding="10,10,10,14" Background="#88000000">
+                <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <Button Grid.Column="0" Background="Transparent" BorderThickness="0" Padding="0" Click="ClosePlayer_Click">
+                    <Border Background="#66000000" CornerRadius="16" Width="36" Height="36">
+                        <TextBlock Text="&lt;" FontSize="17" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </Button>
+
+                <TextBlock x:Name="PlayerCounterTxt" Grid.Column="1" Text="1 / 30" FontSize="13" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center" HorizontalAlignment="Center" />
+
+                <Button Grid.Column="2" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,6,0" Click="PlayerCycleQuality_Click">
+                    <Border Background="#66000000" CornerRadius="14" Padding="10,6">
+                        <TextBlock x:Name="PlayerQualityTxt" Text="Auto" FontSize="12" FontWeight="Bold" Foreground="#FFFFFF" />
+                    </Border>
+                </Button>
+
+                <Button Grid.Column="3" Background="Transparent" BorderThickness="0" Padding="0" Click="OpenTagsSheet_Click">
+                    <Border Background="#66000000" CornerRadius="14" Padding="10,6">
+                        <TextBlock Text="Tags" FontSize="12" FontWeight="SemiBold" Foreground="#FFFFFF" />
+                    </Border>
+                </Button>
+                </Grid>
+            </Border>
+
+            <!-- Right Vertical Action Rail -->
+            <StackPanel x:Name="PlayerRightRail" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,10,30">
+                <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,10" Click="PlayerFav_Click">
+                    <Border x:Name="PlayerFavBorder" Background="#88000000" CornerRadius="22" Width="44" Height="44">
+                        <TextBlock x:Name="PlayerFavTxt" Text="Fav" FontSize="11" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </Button>
+
+                <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,10" Click="PlayerMute_Click">
+                    <Border Background="#88000000" CornerRadius="22" Width="44" Height="44">
+                        <TextBlock x:Name="PlayerMuteTxt" Text="Snd" FontSize="11" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </Button>
+
+                <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,10" Click="PlayerPrev_Click">
+                    <Border Background="#88000000" CornerRadius="22" Width="44" Height="44">
+                        <TextBlock Text="Up" FontSize="11" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </Button>
+
+                <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,10" Click="PlayerNext_Click">
+                    <Border Background="#88000000" CornerRadius="22" Width="44" Height="44">
+                        <TextBlock Text="Dn" FontSize="11" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </Button>
+
+                <Button Background="Transparent" BorderThickness="0" Padding="0" Click="PlayerOpenWeb_Click">
+                    <Border Background="#88000000" CornerRadius="22" Width="44" Height="44">
+                        <TextBlock Text="Web" FontSize="11" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </Button>
+            </StackPanel>
+
+            <!-- Bottom Player Info + Play/Pause Next to Progress Bar -->
+            <Border x:Name="PlayerBottomBar" VerticalAlignment="Bottom" Background="#AA000000" Padding="12,10,12,12">
+                <StackPanel>
+                    <!-- Creator Pill + Follow + Stats -->
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Button Grid.Column="0" Background="Transparent" BorderThickness="0" Padding="0" Click="PlayerCreator_Click">
+                            <Border Background="#33FFFFFF" CornerRadius="14" Padding="10,4">
+                                <TextBlock x:Name="PlayerCreatorTxt" Text="@creator" FontSize="13" FontWeight="Bold" Foreground="#FFFFFF" />
+                            </Border>
+                        </Button>
+
+                        <Button Grid.Column="1" Background="Transparent" BorderThickness="0" Padding="0" Margin="8,0,0,0" Click="PlayerFollow_Click">
+                            <Border x:Name="PlayerFollowBorder" Background="#E53935" CornerRadius="14" Padding="10,4">
+                                <TextBlock x:Name="PlayerFollowTxt" Text="Follow" FontSize="12" FontWeight="SemiBold" Foreground="#FFFFFF" />
+                            </Border>
+                        </Button>
+
+                        <TextBlock x:Name="PlayerStatsTxt" Grid.Column="2" Text="" FontSize="11" Foreground="#CCCCCC" VerticalAlignment="Center" HorizontalAlignment="Right" />
+                    </Grid>
+
+                    <!-- Play/Pause + Progress Bar + Time -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <Button Grid.Column="0" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,8,0" Click="PlayerPlayPause_Click">
+                            <Border Background="#E53935" CornerRadius="16" Width="36" Height="32">
+                                <TextBlock x:Name="PlayerPlayPauseTxt" Text="||" FontSize="12" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                        </Button>
+
+                        <Slider x:Name="PlayerSeekSlider" Grid.Column="1" Minimum="0" Maximum="100" Value="0" VerticalAlignment="Center"
+                                ValueChanged="PlayerSeekSlider_ValueChanged" />
+
+                        <TextBlock x:Name="PlayerTimeTxt" Grid.Column="2" Text="0:00 / 0:00" FontSize="11" Foreground="#FFFFFF" VerticalAlignment="Center" Margin="8,0,0,0" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- TAGS & FILTER SHEET OVERLAY -->
+            <Grid x:Name="TagsSheetOverlay" Background="#CC000000" Visibility="Collapsed">
+                <Border VerticalAlignment="Bottom" Background="#16161C" CornerRadius="16" Margin="10" Padding="14" MaxHeight="420">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <Grid Grid.Row="0" Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Clip Tags &amp; Filters" FontSize="15" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Background="Transparent" BorderThickness="0" Padding="0" Click="CloseTagsSheet_Click">
+                                <Border Background="#26262E" CornerRadius="12" Padding="10,4">
+                                    <TextBlock Text="Close" FontSize="12" Foreground="#FFFFFF" />
+                                </Border>
+                            </Button>
+                        </Grid>
+
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                            <StackPanel x:Name="TagsSheetList" />
+                        </ScrollViewer>
+
+                        <Button Grid.Row="2" Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Stretch" Margin="0,10,0,0" Click="ExcludeCurrentCreator_Click">
+                            <Border Background="#3A1A1A" CornerRadius="10" Padding="10,8">
+                                <TextBlock x:Name="ExcludeCreatorBtnTxt" Text="Exclude Creator" FontSize="12" FontWeight="SemiBold" Foreground="#FF8A80" HorizontalAlignment="Center" />
+                            </Border>
+                        </Button>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <!-- TRANSIENT TOAST BANNER -->
+        <Border x:Name="ToastBorder" Grid.RowSpan="3" VerticalAlignment="Bottom" HorizontalAlignment="Center"
+                Background="#DD1C1C22" CornerRadius="18" Padding="16,8" Margin="16,0,16,64"
+                Visibility="Collapsed" IsHitTestVisible="False">
+            <TextBlock x:Name="ToastTxt" Text="" FontSize="12" Foreground="#FFFFFF" TextWrapping="Wrap" />
+        </Border>
+    </Grid>
+</Page>
