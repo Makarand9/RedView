@@ -395,7 +395,7 @@
                         </Button>
                     </Grid>
 
-                    <TextBlock x:Name="SettingsStatusTxt" Text="RedView Metro for Windows 10 Mobile v0.0.3.2" FontSize="11" Foreground="#8C8C98" TextWrapping="Wrap" Margin="0,4,0,0" />
+                    <TextBlock x:Name="SettingsStatusTxt" Text="RedView Metro for Windows 10 Mobile v0.0.3.3" FontSize="11" Foreground="#8C8C98" TextWrapping="Wrap" Margin="0,4,0,0" />
                 </StackPanel>
             </ScrollViewer>
         </Grid>

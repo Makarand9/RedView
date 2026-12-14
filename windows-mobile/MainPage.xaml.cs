@@ -289,11 +289,12 @@ namespace RedViewW10M
 
         private void UpdateBottomNavHighlights()
         {
-            SetBottomNav(NavForYouIcon, NavForYouTxt, NavForYouLine, _activePivot == "ForYou" || _activePivot == "Following");
-            SetBottomNav(NavSearchIcon, NavSearchTxt, NavSearchLine, _activePivot == "Search" || _contextMode == "Search");
-            SetBottomNav(NavNichesIcon, NavNichesTxt, NavNichesLine, _activePivot == "Niches" || _contextMode == "Niche");
-            SetBottomNav(NavCreatorsIcon, NavCreatorsTxt, NavCreatorsLine, _activePivot == "Creators" || _contextMode == "Creator");
-            SetBottomNav(NavSavedIcon, NavSavedTxt, NavSavedLine, _activePivot == "Saved" || _activePivot == "History");
+            bool noContext = _contextMode == "None";
+            SetBottomNav(NavForYouIcon, NavForYouTxt, NavForYouLine, noContext && (_activePivot == "ForYou" || _activePivot == "Following"));
+            SetBottomNav(NavSearchIcon, NavSearchTxt, NavSearchLine, _contextMode == "Search" || (noContext && _activePivot == "Search"));
+            SetBottomNav(NavNichesIcon, NavNichesTxt, NavNichesLine, _contextMode == "Niche" || (noContext && _activePivot == "Niches"));
+            SetBottomNav(NavCreatorsIcon, NavCreatorsTxt, NavCreatorsLine, _contextMode == "Creator" || (noContext && _activePivot == "Creators"));
+            SetBottomNav(NavSavedIcon, NavSavedTxt, NavSavedLine, noContext && (_activePivot == "Saved" || _activePivot == "History"));
         }
 
         private void SetBottomNav(TextBlock icon, TextBlock txt, Border line, bool active)
@@ -640,6 +641,8 @@ namespace RedViewW10M
                 _rawItems.Clear();
                 _currentItems.Clear();
                 FeedItemsHost.Children.Clear();
+                TagStripPanel.Children.Clear();
+                FeedCountTxt.Text = "";
                 LoadMoreBtn.Visibility = Visibility.Collapsed;
                 SetFeedState(true, "LOADING CLIPS...", "Connecting to redgifs.com", false);
             }

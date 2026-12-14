@@ -339,28 +339,47 @@ namespace RedViewW10M.Services
             return list;
         }
 
+        private static string MapNicheOrder(string order)
+        {
+            if (string.IsNullOrWhiteSpace(order)) return "hot";
+            string lower = order.Trim().ToLowerInvariant();
+            if (lower == "trending") return "hot";
+            if (lower == "top" || lower == "top7" || lower == "top28" || lower == "best") return "best";
+            if (lower == "latest" || lower == "new") return "latest";
+            if (lower == "oldest" || lower == "hot") return lower;
+            return "hot";
+        }
+
         public async Task<List<GifItem>> GetNicheGifsAsync(string nicheId, string order, int page, int count = 30)
         {
             int p = ClampPage(page);
             int c = ClampCount(count);
-            string ord = MapOrder(order);
-            try
+            string idEnc = Uri.EscapeDataString((nicheId ?? "").Trim());
+            string primary = MapNicheOrder(order);
+            string[] candidates = new string[] { primary, "hot", "latest", "best", "" };
+            Exception lastEx = null;
+            HashSet<string> tried = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (string ord in candidates)
             {
-                string path = "/niches/" + Uri.EscapeDataString(nicheId ?? "") + "/gifs?order=" +
-                              Uri.EscapeDataString(ord) + "&count=" + c + "&page=" + p;
-                JsonObject root = await GetJsonAsync(path);
-                return ParseGifList(root);
-            }
-            catch (Exception ex)
-            {
-                if (ord != "trending" && ex.Message.IndexOf("400", StringComparison.Ordinal) >= 0)
+                if (tried.Contains(ord)) continue;
+                tried.Add(ord);
+                try
                 {
-                    string path = "/niches/" + Uri.EscapeDataString(nicheId ?? "") + "/gifs?order=trending&count=" + c + "&page=" + p;
+                    string path = string.IsNullOrEmpty(ord)
+                        ? "/niches/" + idEnc + "/gifs?count=" + c + "&page=" + p
+                        : "/niches/" + idEnc + "/gifs?order=" + Uri.EscapeDataString(ord) + "&count=" + c + "&page=" + p;
                     JsonObject root = await GetJsonAsync(path);
                     return ParseGifList(root);
                 }
-                throw;
+                catch (Exception ex)
+                {
+                    lastEx = ex;
+                    if (ex.Message.IndexOf("400", StringComparison.Ordinal) < 0)
+                        throw;
+                }
             }
+            throw lastEx ?? new Exception("Could not load niche clips.");
         }
 
         public async Task<GifItem> GetGifByIdAsync(string gifId)
