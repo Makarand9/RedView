@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
-  xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest"
+  xmlns:mp="http://schemas.microsoft.com/2014/phone/manifest"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   IgnorableNamespaces="uap mp">
 
   <Identity
     Name="RedView.Client.W10M"
     Publisher="CN=RedViewW10M"
-    Version="0.0.2.0" />
+    Version="0.0.3.1" />
 
   <mp:PhoneIdentity PhoneProductId="f4c912b3-78a4-4e21-9b56-c80123e4a912" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 

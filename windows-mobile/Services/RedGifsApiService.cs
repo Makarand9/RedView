@@ -23,9 +23,12 @@ namespace RedViewW10M.Services
         private string _bearerToken = "";
         private DateTime _tokenFetchedAt = DateTime.MinValue;
         private readonly SemaphoreSlim _tokenLock = new SemaphoreSlim(1, 1);
+        private readonly object _dlLock = new object();
+        private readonly Dictionary<string, Task<StorageFile>> _inflightDownloads = new Dictionary<string, Task<StorageFile>>(StringComparer.OrdinalIgnoreCase);
 
         public string ApiBaseUrl { get; set; }
         public int CacheLimitMb { get; set; }
+        public string ActiveCacheFileName { get; set; }
 
         public RedGifsApiService()
         {
@@ -336,24 +339,131 @@ namespace RedViewW10M.Services
             }
         }
 
+        public string GetQualityTag(string qualityPref)
+        {
+            if (string.Equals(qualityPref, "HD", StringComparison.OrdinalIgnoreCase)) return "hd";
+            if (string.Equals(qualityPref, "SD", StringComparison.OrdinalIgnoreCase)) return "sd";
+            return IsMeteredConnection() ? "sd" : "hd";
+        }
+
+        public string GetCacheFileName(string gifId, string qualityPref)
+        {
+            return SanitizeFileName(gifId) + "_" + GetQualityTag(qualityPref) + ".mp4";
+        }
+
+        public async Task DeleteCachedVideoAsync(string gifId, string qualityPref)
+        {
+            if (string.IsNullOrEmpty(gifId)) return;
+            try
+            {
+                IStorageItem folderItem = await ApplicationData.Current.TemporaryFolder.TryGetItemAsync(CacheFolderName);
+                if (folderItem is StorageFolder)
+                {
+                    StorageFolder folder = (StorageFolder)folderItem;
+                    string safeId = GetCacheFileName(gifId, qualityPref);
+                    IStorageItem fileItem = await folder.TryGetItemAsync(safeId);
+                    if (fileItem is StorageFile)
+                    {
+                        await ((StorageFile)fileItem).DeleteAsync();
+                    }
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        private async Task<bool> IsValidMp4FileAsync(StorageFile file)
+        {
+            try
+            {
+                var props = await file.GetBasicPropertiesAsync();
+                if (props.Size < 4096) return false;
+                byte[] header = new byte[16];
+                using (Stream fs = await file.OpenStreamForReadAsync())
+                {
+                    int read = await fs.ReadAsync(header, 0, header.Length);
+                    if (read < 12) return false;
+                }
+                // Check ISO BMFF 'ftyp' box signature at bytes 4..7 (or within first 16 bytes)
+                for (int i = 0; i <= header.Length - 4; i++)
+                {
+                    if (header[i] == (byte)'f' && header[i + 1] == (byte)'t' && header[i + 2] == (byte)'y' && header[i + 3] == (byte)'p')
+                        return true;
+                }
+                return false;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         public async Task<StorageFile> DownloadVideoToCacheAsync(GifItem item, string qualityPref, CancellationToken ct)
         {
             if (item == null || string.IsNullOrEmpty(item.Id)) return null;
 
-            string qTag = string.Equals(qualityPref, "HD", StringComparison.OrdinalIgnoreCase)
-                ? "hd"
-                : (string.Equals(qualityPref, "SD", StringComparison.OrdinalIgnoreCase) ? "sd" : (IsMeteredConnection() ? "sd" : "hd"));
+            string safeId = GetCacheFileName(item.Id, qualityPref);
 
+            Task<StorageFile> sharedTask = null;
+            bool isOwner = false;
+            lock (_dlLock)
+            {
+                if (!_inflightDownloads.TryGetValue(safeId, out sharedTask))
+                {
+                    // Start a single deduplicated atomic download task that completes cleanly even if one caller scrolls away
+                    sharedTask = DownloadVideoInternalAsync(item, qualityPref, safeId);
+                    _inflightDownloads[safeId] = sharedTask;
+                    isOwner = true;
+                }
+            }
+
+            if (isOwner)
+            {
+                var cleanup = sharedTask.ContinueWith(t =>
+                {
+                    lock (_dlLock)
+                    {
+                        Task<StorageFile> current;
+                        if (_inflightDownloads.TryGetValue(safeId, out current) && ReferenceEquals(current, sharedTask))
+                        {
+                            _inflightDownloads.Remove(safeId);
+                        }
+                    }
+                });
+            }
+
+            if (!ct.CanBeCanceled)
+            {
+                return await sharedTask;
+            }
+
+            TaskCompletionSource<bool> cancelTcs = new TaskCompletionSource<bool>();
+            using (ct.Register(() => cancelTcs.TrySetResult(true)))
+            {
+                Task completed = await Task.WhenAny(sharedTask, cancelTcs.Task);
+                if (completed != sharedTask)
+                {
+                    ct.ThrowIfCancellationRequested();
+                }
+                return await sharedTask;
+            }
+        }
+
+        private async Task<StorageFile> DownloadVideoInternalAsync(GifItem item, string qualityPref, string safeId)
+        {
             StorageFolder cacheFolder = await ApplicationData.Current.TemporaryFolder.CreateFolderAsync(
                 CacheFolderName, CreationCollisionOption.OpenIfExists);
 
-            string safeId = SanitizeFileName(item.Id) + "_" + qTag + ".mp4";
             IStorageItem existing = await cacheFolder.TryGetItemAsync(safeId);
             if (existing is StorageFile)
             {
                 StorageFile cached = (StorageFile)existing;
-                var props = await cached.GetBasicPropertiesAsync();
-                if (props.Size > 4096) return cached;
+                if (await IsValidMp4FileAsync(cached))
+                {
+                    return cached;
+                }
+                try { await cached.DeleteAsync(); } catch { }
             }
 
             string videoUrl = ResolveVideoUrl(item, qualityPref);
@@ -371,36 +481,99 @@ namespace RedViewW10M.Services
 
             for (int attempt = 0; attempt < 2; attempt++)
             {
-                using (HttpRequestMessage req = new HttpRequestMessage(HttpMethod.Get, videoUrl))
+                string partName = safeId + "." + Guid.NewGuid().ToString("N").Substring(0, 8) + ".part";
+                StorageFile partFile = null;
+                try
                 {
-                    using (HttpResponseMessage resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct))
+                    using (HttpRequestMessage req = new HttpRequestMessage(HttpMethod.Get, videoUrl))
                     {
-                        if ((resp.StatusCode == HttpStatusCode.Forbidden || resp.StatusCode == HttpStatusCode.Gone || resp.StatusCode == HttpStatusCode.Unauthorized) && attempt == 0)
+                        req.Headers.Accept.Clear();
+                        req.Headers.Accept.ParseAdd("*/*");
+                        req.Headers.TryAddWithoutValidation("Referer", "https://www.redgifs.com/");
+
+                        using (HttpResponseMessage resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead))
                         {
-                            GifItem refreshed = await GetGifByIdAsync(item.Id);
-                            if (refreshed != null)
+                            if ((resp.StatusCode == HttpStatusCode.Forbidden || resp.StatusCode == HttpStatusCode.Gone || resp.StatusCode == HttpStatusCode.Unauthorized) && attempt == 0)
                             {
-                                item.SdUrl = refreshed.SdUrl;
-                                item.HdUrl = refreshed.HdUrl;
-                                videoUrl = ResolveVideoUrl(item, qualityPref);
-                                if (!string.IsNullOrEmpty(videoUrl)) continue;
+                                GifItem refreshed = await GetGifByIdAsync(item.Id);
+                                if (refreshed != null)
+                                {
+                                    item.SdUrl = refreshed.SdUrl;
+                                    item.HdUrl = refreshed.HdUrl;
+                                    videoUrl = ResolveVideoUrl(item, qualityPref);
+                                    if (!string.IsNullOrEmpty(videoUrl)) continue;
+                                }
                             }
+
+                            if (!resp.IsSuccessStatusCode)
+                                throw new Exception("Video load failed (" + (int)resp.StatusCode + ")");
+
+                            string ctype = resp.Content.Headers.ContentType != null ? (resp.Content.Headers.ContentType.MediaType ?? "") : "";
+                            if (ctype.IndexOf("text/html", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                ctype.IndexOf("application/json", StringComparison.OrdinalIgnoreCase) >= 0)
+                            {
+                                if (attempt == 0)
+                                {
+                                    GifItem refreshed = await GetGifByIdAsync(item.Id);
+                                    if (refreshed != null)
+                                    {
+                                        item.SdUrl = refreshed.SdUrl;
+                                        item.HdUrl = refreshed.HdUrl;
+                                        videoUrl = ResolveVideoUrl(item, qualityPref);
+                                        if (!string.IsNullOrEmpty(videoUrl)) continue;
+                                    }
+                                }
+                                throw new Exception("Invalid video response (" + ctype + ")");
+                            }
+
+                            long? expectedLen = resp.Content.Headers.ContentLength;
+                            partFile = await cacheFolder.CreateFileAsync(partName, CreationCollisionOption.ReplaceExisting);
+                            long totalWritten = 0;
+                            using (Stream netStream = await resp.Content.ReadAsStreamAsync())
+                            using (Stream fileStream = await partFile.OpenStreamForWriteAsync())
+                            {
+                                byte[] buffer = new byte[32768];
+                                int bytesRead;
+                                while ((bytesRead = await netStream.ReadAsync(buffer, 0, buffer.Length)) > 0)
+                                {
+                                    await fileStream.WriteAsync(buffer, 0, bytesRead);
+                                    totalWritten += bytesRead;
+                                }
+                                await fileStream.FlushAsync();
+                            }
+
+                            if (expectedLen.HasValue && expectedLen.Value > 0 && totalWritten < expectedLen.Value)
+                            {
+                                try { await partFile.DeleteAsync(); } catch { }
+                                partFile = null;
+                                if (attempt == 0) continue;
+                                throw new Exception("Incomplete video download");
+                            }
+
+                            if (!await IsValidMp4FileAsync(partFile))
+                            {
+                                try { await partFile.DeleteAsync(); } catch { }
+                                partFile = null;
+                                if (attempt == 0) continue;
+                                throw new Exception("Corrupted video file");
+                            }
+
+                            await partFile.RenameAsync(safeId, NameCollisionOption.ReplaceExisting);
+                            StorageFile finalFile = partFile;
+                            partFile = null;
+
+                            var trimTask = TrimCacheAsync(cacheFolder, safeId);
+                            return finalFile;
                         }
-
-                        if (!resp.IsSuccessStatusCode)
-                            throw new Exception("Video load failed (" + (int)resp.StatusCode + ")");
-
-                        StorageFile target = await cacheFolder.CreateFileAsync(safeId, CreationCollisionOption.ReplaceExisting);
-                        using (Stream netStream = await resp.Content.ReadAsStreamAsync())
-                        using (Stream fileStream = await target.OpenStreamForWriteAsync())
-                        {
-                            await netStream.CopyToAsync(fileStream, 32768, ct);
-                            await fileStream.FlushAsync(ct);
-                        }
-
-                        var trimTask = TrimCacheAsync(cacheFolder);
-                        return target;
                     }
+                }
+                catch
+                {
+                    if (partFile != null)
+                    {
+                        try { await partFile.DeleteAsync(); } catch { }
+                    }
+                    if (attempt == 1) throw;
                 }
             }
             return null;
@@ -418,6 +591,9 @@ namespace RedViewW10M.Services
                     IReadOnlyList<StorageFile> files = await folder.GetFilesAsync();
                     foreach (StorageFile f in files)
                     {
+                        if (!string.IsNullOrEmpty(ActiveCacheFileName) &&
+                            string.Equals(f.Name, ActiveCacheFileName, StringComparison.OrdinalIgnoreCase))
+                            continue;
                         try
                         {
                             var p = await f.GetBasicPropertiesAsync();
@@ -436,7 +612,7 @@ namespace RedViewW10M.Services
             return freed;
         }
 
-        private async Task TrimCacheAsync(StorageFolder folder)
+        private async Task TrimCacheAsync(StorageFolder folder, string keepFileName)
         {
             try
             {
@@ -446,6 +622,18 @@ namespace RedViewW10M.Services
                 ulong total = 0;
                 foreach (StorageFile f in files)
                 {
+                    // Clean up stale leftover .part files older than 2 minutes
+                    if (f.Name.EndsWith(".part", StringComparison.OrdinalIgnoreCase))
+                    {
+                        try
+                        {
+                            var pp = await f.GetBasicPropertiesAsync();
+                            if ((DateTimeOffset.UtcNow - pp.DateModified).TotalMinutes > 2)
+                                await f.DeleteAsync();
+                        }
+                        catch { }
+                        continue;
+                    }
                     var p = await f.GetBasicPropertiesAsync();
                     total += p.Size;
                     entries.Add(Tuple.Create(f, p.Size, p.DateModified));
@@ -456,6 +644,10 @@ namespace RedViewW10M.Services
                 foreach (var entry in entries)
                 {
                     if ((long)total <= (limitBytes * 3) / 4) break;
+                    string fname = entry.Item1.Name;
+                    if (string.Equals(fname, keepFileName, StringComparison.OrdinalIgnoreCase) ||
+                        (!string.IsNullOrEmpty(ActiveCacheFileName) && string.Equals(fname, ActiveCacheFileName, StringComparison.OrdinalIgnoreCase)))
+                        continue;
                     try
                     {
                         await entry.Item1.DeleteAsync();
