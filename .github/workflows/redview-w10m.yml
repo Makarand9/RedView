@@ -1,0 +1,45 @@
+name: RedView Windows 10 Mobile ARM
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build-w10m:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack RedView W10M package
+        shell: pwsh
+        run: |
+          $pkg = Get-ChildItem -Path . -Filter "*RedView_W10M_*" | Where-Object { $_.Extension -eq ".zip" } | Select-Object -First 1
+          if ($pkg) {
+            Expand-Archive -Path $pkg.FullName -DestinationPath . -Force
+            Remove-Item $pkg.FullName -Force
+            git add -A
+            $env:GIT_AUTHOR_NAME="RedView Bot"
+            $env:GIT_AUTHOR_EMAIL="bot@redview.local"
+            $env:GIT_COMMITTER_NAME="RedView Bot"
+            $env:GIT_COMMITTER_EMAIL="bot@redview.local"
+            git commit -m "Unpack RedView W10M source"
+            git push
+          }
+      - uses: microsoft/setup-msbuild@v2
+      - name: Generate signing certificate
+        shell: pwsh
+        run: |
+          $cert = New-SelfSignedCertificate -Type Custom -Subject "CN=RedViewW10M" -KeyUsage DigitalSignature -FriendlyName "RedViewW10M" -CertStoreLocation "Cert:\CurrentUser\My" -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3","2.5.29.19={text}")
+          $pwd = ConvertTo-SecureString -String "redview123" -Force -AsPlainText
+          Export-PfxCertificate -Cert $cert -FilePath "windows-mobile\RedView_Key.pfx" -Password $pwd
+          Export-Certificate -Cert $cert -FilePath "windows-mobile\RedView_Cert.cer"
+      - run: msbuild windows-mobile\RedViewW10M.csproj /t:Restore /p:Configuration=Release /p:Platform=ARM
+      - run: msbuild windows-mobile\RedViewW10M.csproj /p:Configuration=Release /p:Platform=ARM /p:AppxBundle=Never /p:UapAppxPackageBuildMode=SideloadOnly /p:PackageCertificateKeyFile=RedView_Key.pfx /p:PackageCertificatePassword=redview123
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: w10m-arm
+          name: RedView Windows 10 Mobile (1511+ ARM)
+          files: |
+            windows-mobile/AppPackages/*/RedViewW10M_*_ARM.appx
+            windows-mobile/AppPackages/*/Dependencies/arm/*.appx
+            windows-mobile/RedView_Cert.cer
