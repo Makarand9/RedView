@@ -265,7 +265,7 @@ namespace RedViewW10M
                         PlayerMedia.Pause();
                         _isPaused = true;
                         PlayerMedia.Visibility = Visibility.Collapsed;
-                        PlayerOverlay.Visibility = Visibility.Collapsed;
+                        FullscreenOverlay.Visibility = Visibility.Collapsed;
                     }
                     MainContentHost.Visibility = Visibility.Collapsed;
                 }
@@ -298,7 +298,7 @@ namespace RedViewW10M
                 MainContentHost.Visibility = Visibility.Visible;
                 if (_isPlayerOpen)
                 {
-                    PlayerOverlay.Visibility = Visibility.Visible;
+                    FullscreenOverlay.Visibility = Visibility.Visible;
                     PlayerMedia.Visibility = Visibility.Visible;
                 }
             }
@@ -1904,6 +1904,34 @@ namespace RedViewW10M
             PlayerProgressRing.IsActive = false;
             PlayerPosterImage.Visibility = Visibility.Collapsed;
             _playerTimer.Start();
+            StartSmartNextShortPreload();
+        }
+
+        private void StartSmartNextShortPreload()
+        {
+            CancelPrefetch();
+            if (!_isPlayerOpen || _playerIndex + 1 >= _playerItems.Count) return;
+
+            GifItem nextItem = _playerItems[_playerIndex + 1];
+            if (nextItem == null || string.IsNullOrEmpty(nextItem.Id)) return;
+
+            string quality = string.IsNullOrEmpty(_activePlaybackQuality)
+                ? _store.Data.Settings.VideoQuality
+                : _activePlaybackQuality;
+
+            _prefetchCts = new CancellationTokenSource();
+            CancellationToken pCt = _prefetchCts.Token;
+
+            var preloadTask = Task.Run(async () =>
+            {
+                try
+                {
+                    await Task.Delay(600, pCt);
+                    if (pCt.IsCancellationRequested) return;
+                    await _api.DownloadVideoToCacheAsync(nextItem, quality, pCt);
+                }
+                catch { }
+            });
         }
 
         private async void PlayerMedia_MediaEnded(object sender, RoutedEventArgs e)
