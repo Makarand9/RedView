@@ -54,6 +54,16 @@ namespace RedViewW10M.Models
             }
         }
 
+        public string GridThumbUrl
+        {
+            get
+            {
+                if (!string.IsNullOrEmpty(ThumbnailUrl)) return ThumbnailUrl;
+                if (!string.IsNullOrEmpty(PosterUrl)) return PosterUrl;
+                return "";
+            }
+        }
+
         public double AspectRatio
         {
             get

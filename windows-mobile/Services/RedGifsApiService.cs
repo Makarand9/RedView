@@ -32,7 +32,15 @@ namespace RedViewW10M.Services
         private DateTime _tokenFetchedAt = DateTime.MinValue;
         private readonly SemaphoreSlim _tokenLock = new SemaphoreSlim(1, 1);
         private readonly object _dlLock = new object();
+        private class CachedJsonEntry
+        {
+            public string RawJson;
+            public DateTime FetchedUtc;
+        }
+
         private readonly Dictionary<string, InflightDownload> _inflightDownloads = new Dictionary<string, InflightDownload>(StringComparer.OrdinalIgnoreCase);
+        private readonly object _jsonCacheLock = new object();
+        private readonly Dictionary<string, CachedJsonEntry> _jsonCache = new Dictionary<string, CachedJsonEntry>(StringComparer.OrdinalIgnoreCase);
 
         public string ApiBaseUrl { get; set; }
         public int CacheLimitMb { get; set; }
@@ -46,7 +54,7 @@ namespace RedViewW10M.Services
             HttpClientHandler handler = new HttpClientHandler();
             handler.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
             _http = new HttpClient(handler);
-            _http.Timeout = TimeSpan.FromSeconds(25);
+            _http.Timeout = TimeSpan.FromSeconds(12);
             _http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", SharedUserAgent);
             _http.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/json");
             _http.DefaultRequestHeaders.TryAddWithoutValidation("Referer", "https://www.redgifs.com/");
@@ -55,7 +63,7 @@ namespace RedViewW10M.Services
             HttpClientHandler mediaHandler = new HttpClientHandler();
             mediaHandler.AutomaticDecompression = DecompressionMethods.None;
             _httpMedia = new HttpClient(mediaHandler);
-            _httpMedia.Timeout = TimeSpan.FromSeconds(45);
+            _httpMedia.Timeout = TimeSpan.FromSeconds(25);
             _httpMedia.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", SharedUserAgent);
             _httpMedia.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "*/*");
             _httpMedia.DefaultRequestHeaders.TryAddWithoutValidation("Referer", "https://www.redgifs.com/");
@@ -128,6 +136,20 @@ namespace RedViewW10M.Services
 
         private async Task<JsonObject> GetJsonAsync(string relativePath, CancellationToken ct)
         {
+            string cacheKey = relativePath ?? "";
+            lock (_jsonCacheLock)
+            {
+                CachedJsonEntry hit;
+                if (_jsonCache.TryGetValue(cacheKey, out hit) && (DateTime.UtcNow - hit.FetchedUtc).TotalSeconds < 120)
+                {
+                    JsonObject cachedObj;
+                    if (JsonObject.TryParse(hit.RawJson, out cachedObj))
+                    {
+                        return cachedObj;
+                    }
+                }
+            }
+
             for (int attempt = 0; attempt < 2; attempt++)
             {
                 ct.ThrowIfCancellationRequested();
@@ -167,6 +189,11 @@ namespace RedViewW10M.Services
                         if (!JsonObject.TryParse(body, out root))
                         {
                             throw new Exception("Invalid JSON from API.");
+                        }
+                        lock (_jsonCacheLock)
+                        {
+                            if (_jsonCache.Count > 45) _jsonCache.Clear();
+                            _jsonCache[cacheKey] = new CachedJsonEntry { RawJson = body, FetchedUtc = DateTime.UtcNow };
                         }
                         return root;
                     }
@@ -727,6 +754,25 @@ namespace RedViewW10M.Services
         public Task<StorageFile> DownloadVideoToCacheAsync(GifItem item, string qualityPref, CancellationToken ct)
         {
             return DownloadVideoToCacheAsync(item, qualityPref, ct, null);
+        }
+
+        public async Task<StorageFile> TryGetCachedVideoAsync(GifItem item, string qualityPref)
+        {
+            if (item == null || string.IsNullOrEmpty(item.Id)) return null;
+            try
+            {
+                string safeId = GetCacheFileName(item.Id, qualityPref);
+                StorageFolder cacheFolder = await ApplicationData.Current.TemporaryFolder.CreateFolderAsync(
+                    CacheFolderName, CreationCollisionOption.OpenIfExists);
+                IStorageItem existing = await cacheFolder.TryGetItemAsync(safeId);
+                if (existing is StorageFile)
+                {
+                    StorageFile cached = (StorageFile)existing;
+                    if (await IsValidMp4FileAsync(cached)) return cached;
+                }
+            }
+            catch { }
+            return null;
         }
 
         public async Task<StorageFile> DownloadVideoToCacheAsync(GifItem item, string qualityPref, CancellationToken ct, Action<int> onProgress)

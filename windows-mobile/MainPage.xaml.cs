@@ -15,6 +15,7 @@ using Windows.System.Display;
 using Windows.Foundation;
 using Windows.UI;
 using Windows.UI.Core;
+using Windows.UI.ViewManagement;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Controls.Primitives;
@@ -87,6 +88,8 @@ namespace RedViewW10M
         private IRandomAccessStream _activeMediaStream;
         private string _activePlaybackQuality = "Auto";
         private bool _hasTriedSdFallback = false;
+        private bool _hasTriedDirectCacheFallback = false;
+        private int _watchSaveCounter = 0;
         private DispatcherTimer _playerTimer;
         private DispatcherTimer _toastTimer;
         private DispatcherTimer _heartFlashTimer;
@@ -143,6 +146,7 @@ namespace RedViewW10M
             catch { }
             AcquireDisplayKeepAlive();
 
+            var tokenWarmupTask = _api.EnsureTokenAsync();
             await _store.LoadAsync();
             _api.ApiBaseUrl = _store.Data.Settings.ApiBaseUrl;
             _api.CacheLimitMb = _store.Data.Settings.CacheLimitMb;
@@ -159,6 +163,7 @@ namespace RedViewW10M
             BuildSettingsUI();
             UpdateAppLockDrawerButton();
             InitPatternGridVisuals();
+            SyncScreenCapturePolicy();
             if (IsAppLockActive())
             {
                 OpenAppLock("Unlock");
@@ -231,6 +236,17 @@ namespace RedViewW10M
             }
         }
 
+        private void SyncScreenCapturePolicy()
+        {
+            try
+            {
+                AppSettings s = _store.Data.Settings;
+                bool protect = (s != null && s.PrivacyShieldEnabled) || IsAppLockActive();
+                ApplicationView.GetForCurrentView().IsScreenCaptureEnabled = !protect;
+            }
+            catch { }
+        }
+
         private void HandleAppBackgrounded(bool isFullSuspend)
         {
             if (!_isInitialized) return;
@@ -238,11 +254,24 @@ namespace RedViewW10M
 
             AppSettings s = _store.Data.Settings;
             bool lockActive = IsAppLockActive();
+            SyncScreenCapturePolicy();
 
             if (s.PrivacyShieldEnabled || lockActive)
             {
+                try
+                {
+                    if (_isPlayerOpen)
+                    {
+                        PlayerMedia.Pause();
+                        _isPaused = true;
+                        PlayerMedia.Visibility = Visibility.Collapsed;
+                        PlayerOverlay.Visibility = Visibility.Collapsed;
+                    }
+                    MainContentHost.Visibility = Visibility.Collapsed;
+                }
+                catch { }
                 PrivacyShieldOverlay.Visibility = Visibility.Visible;
-                try { if (_isPlayerOpen) { PlayerMedia.Pause(); _isPaused = true; } } catch { }
+                try { PrivacyShieldOverlay.UpdateLayout(); } catch { }
             }
 
             if (lockActive)
@@ -253,13 +282,29 @@ namespace RedViewW10M
                     OpenAppLock("Unlock");
                 }
             }
+            if (isFullSuspend && _watchSaveCounter > 0)
+            {
+                _watchSaveCounter = 0;
+                var t = _store.SaveAsync();
+            }
         }
 
         private void HandleAppForegrounded()
         {
             if (!_isInitialized) return;
             _suppressNextDeactivateLock = false;
+            try
+            {
+                MainContentHost.Visibility = Visibility.Visible;
+                if (_isPlayerOpen)
+                {
+                    PlayerOverlay.Visibility = Visibility.Visible;
+                    PlayerMedia.Visibility = Visibility.Visible;
+                }
+            }
+            catch { }
             PrivacyShieldOverlay.Visibility = Visibility.Collapsed;
+            SyncScreenCapturePolicy();
 
             AppSettings s = _store.Data.Settings;
             bool lockActive = IsAppLockActive();
@@ -1233,10 +1278,10 @@ namespace RedViewW10M
 
             Grid mediaBox = new Grid { Background = _palette.SurfaceAltBrush };
 
-            if (!string.IsNullOrEmpty(item.BestThumbUrl))
+            if (!string.IsNullOrEmpty(item.GridThumbUrl))
             {
                 Image img = new Image { Stretch = Stretch.UniformToFill };
-                img.Source = new BitmapImage { DecodePixelWidth = 320, UriSource = new Uri(item.BestThumbUrl) };
+                img.Source = new BitmapImage { DecodePixelWidth = 240, UriSource = new Uri(item.GridThumbUrl) };
                 mediaBox.Children.Add(img);
             }
 
@@ -1623,6 +1668,7 @@ namespace RedViewW10M
 
             _activePlaybackQuality = string.IsNullOrEmpty(overrideQuality) ? _store.Data.Settings.VideoQuality : overrideQuality;
             _hasTriedSdFallback = string.Equals(_activePlaybackQuality, "SD", StringComparison.OrdinalIgnoreCase);
+            _hasTriedDirectCacheFallback = false;
 
             _playerTimer.Stop();
             _isPaused = false;
@@ -1725,69 +1771,62 @@ namespace RedViewW10M
             PlayerStatusTxt.Text = "LOADING " + _activePlaybackQuality.ToUpperInvariant() + " CLIP...";
 
             _store.RecordWatch(item);
-            var saveTask = _store.SaveAsync();
+            _watchSaveCounter++;
+            if (_watchSaveCounter >= 5)
+            {
+                _watchSaveCounter = 0;
+                var saveTask = _store.SaveAsync();
+            }
 
             try
             {
                 _api.ActiveCacheFileName = _api.GetCacheFileName(item.Id, _activePlaybackQuality);
-                string qLabel = _activePlaybackQuality.ToUpperInvariant();
-                StorageFile file = await _api.DownloadVideoToCacheAsync(item, _activePlaybackQuality, ct, pct =>
-                {
-                    var uiTask = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
-                    {
-                        if (!ct.IsCancellationRequested && _isPlayerOpen && PlayerLoadingPanel.Visibility == Visibility.Visible)
-                        {
-                            PlayerStatusTxt.Text = "LOADING " + qLabel + " CLIP... " + pct + "%";
-                        }
-                    });
-                });
+                StorageFile cachedFile = await _api.TryGetCachedVideoAsync(item, _activePlaybackQuality);
                 if (ct.IsCancellationRequested || !_isPlayerOpen) return;
 
-                if (file == null)
+                if (cachedFile != null)
                 {
-                    PlayerProgressRing.IsActive = false;
-                    PlayerStatusTxt.Text = "VIDEO STREAM UNAVAILABLE";
-                    return;
-                }
-
-                IRandomAccessStream stream = await file.OpenAsync(FileAccessMode.Read);
-                if (ct.IsCancellationRequested || !_isPlayerOpen)
-                {
-                    stream.Dispose();
-                    return;
-                }
-
-                ReleaseActiveMedia();
-                _activeMediaStream = stream;
-                _api.ActiveCacheFileName = file.Name;
-
-                PlayerMedia.IsMuted = _isMuted;
-                PlayerMedia.IsLooping = !_store.Data.Settings.AutoScroll;
-                PlayerMedia.SetSource(_activeMediaStream, "video/mp4");
-                PlayerMedia.Play();
-
-                if (_playerIndex + 1 < _playerItems.Count)
-                {
-                    GifItem nextItem1 = _playerItems[_playerIndex + 1];
-                    GifItem nextItem2 = (_playerIndex + 2 < _playerItems.Count) ? _playerItems[_playerIndex + 2] : null;
-                    string q = _store.Data.Settings.VideoQuality;
-                    _prefetchCts = new CancellationTokenSource();
-                    CancellationToken pCt = _prefetchCts.Token;
-                    var prefetch = Task.Run(async () =>
+                    IRandomAccessStream stream = await cachedFile.OpenAsync(FileAccessMode.Read);
+                    if (ct.IsCancellationRequested || !_isPlayerOpen)
                     {
-                        try
+                        stream.Dispose();
+                        return;
+                    }
+                    ReleaseActiveMedia();
+                    _activeMediaStream = stream;
+                    _api.ActiveCacheFileName = cachedFile.Name;
+                    PlayerMedia.IsMuted = _isMuted;
+                    PlayerMedia.IsLooping = !_store.Data.Settings.AutoScroll;
+                    PlayerMedia.SetSource(_activeMediaStream, "video/mp4");
+                    PlayerMedia.Play();
+                }
+                else
+                {
+                    string directUrl = _api.ResolveVideoUrl(item, _activePlaybackQuality);
+                    if (string.IsNullOrEmpty(directUrl))
+                    {
+                        GifItem refreshed = await _api.GetGifByIdAsync(item.Id);
+                        if (ct.IsCancellationRequested || !_isPlayerOpen) return;
+                        if (refreshed != null)
                         {
-                            if (!pCt.IsCancellationRequested)
-                            {
-                                await _api.DownloadVideoToCacheAsync(nextItem1, q, pCt);
-                            }
-                            if (nextItem2 != null && !pCt.IsCancellationRequested)
-                            {
-                                await _api.DownloadVideoToCacheAsync(nextItem2, q, pCt);
-                            }
+                            item.SdUrl = refreshed.SdUrl;
+                            item.HdUrl = refreshed.HdUrl;
+                            directUrl = _api.ResolveVideoUrl(item, _activePlaybackQuality);
                         }
-                        catch { }
-                    });
+                    }
+
+                    if (string.IsNullOrEmpty(directUrl))
+                    {
+                        PlayerProgressRing.IsActive = false;
+                        PlayerStatusTxt.Text = "VIDEO STREAM UNAVAILABLE";
+                        return;
+                    }
+
+                    ReleaseActiveMedia();
+                    PlayerMedia.IsMuted = _isMuted;
+                    PlayerMedia.IsLooping = !_store.Data.Settings.AutoScroll;
+                    PlayerMedia.Source = new Uri(directUrl);
+                    PlayerMedia.Play();
                 }
 
                 if (_playerIndex >= _playerItems.Count - 3)
@@ -1895,6 +1934,36 @@ namespace RedViewW10M
             string failedQuality = _activePlaybackQuality;
             ReleaseActiveMedia();
             await _api.DeleteCachedVideoAsync(item.Id, failedQuality);
+
+            if (!_hasTriedDirectCacheFallback)
+            {
+                _hasTriedDirectCacheFallback = true;
+                try
+                {
+                    PlayerLoadingPanel.Visibility = Visibility.Visible;
+                    PlayerProgressRing.IsActive = true;
+                    PlayerStatusTxt.Text = "BUFFERING CLIP...";
+                    _videoLoadCts = new CancellationTokenSource();
+                    StorageFile file = await _api.DownloadVideoToCacheAsync(item, failedQuality, _videoLoadCts.Token);
+                    if (file != null && _isPlayerOpen)
+                    {
+                        IRandomAccessStream stream = await file.OpenAsync(FileAccessMode.Read);
+                        if (_isPlayerOpen)
+                        {
+                            ReleaseActiveMedia();
+                            _activeMediaStream = stream;
+                            _api.ActiveCacheFileName = file.Name;
+                            PlayerMedia.IsMuted = _isMuted;
+                            PlayerMedia.IsLooping = !_store.Data.Settings.AutoScroll;
+                            PlayerMedia.SetSource(_activeMediaStream, "video/mp4");
+                            PlayerMedia.Play();
+                            return;
+                        }
+                        stream.Dispose();
+                    }
+                }
+                catch { }
+            }
 
             // Automatic RedView-style SD fallback if HD/Auto fails to decode on Lumia hardware
             if (!_hasTriedSdFallback && !string.IsNullOrEmpty(item.SdUrl))
@@ -3033,6 +3102,7 @@ namespace RedViewW10M
             _store.Data.Settings.StartMuted = StartMutedToggle.IsOn;
             _store.Data.Settings.RandomizeFavorites = RandomizeFavsToggle.IsOn;
             _store.Data.Settings.PrivacyShieldEnabled = PrivacyShieldToggle.IsOn;
+            SyncScreenCapturePolicy();
             _isMuted = StartMutedToggle.IsOn;
             await _store.SaveAsync();
             UpdateTopControlsUI();
