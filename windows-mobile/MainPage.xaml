@@ -129,6 +129,12 @@
                 <!-- Pure Typographic Metro Filter & Live Trending Tag Strip (No Boxed Web Pills) -->
                 <ScrollViewer x:Name="TagStripScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" HorizontalScrollMode="Enabled" VerticalScrollMode="Disabled" Margin="10,4,10,6" Visibility="Collapsed">
                     <StackPanel Orientation="Horizontal">
+                        <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,10,0" Click="SortCycle_Click">
+                            <Border x:Name="SortFilterBorder" Background="#D61A33" Padding="6,3">
+                                <TextBlock x:Name="SortFilterTxt" Text="TRENDING" FontSize="10" FontWeight="Bold" CharacterSpacing="50" Foreground="#FFFFFF" VerticalAlignment="Center" />
+                            </Border>
+                        </Button>
+
                         <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,10,0" Click="ToggleAudioOnly_Click">
                             <Border x:Name="AudioFilterBorder" Background="Transparent" BorderBrush="Transparent" BorderThickness="0,0,0,2" Padding="4,3">
                                 <StackPanel Orientation="Horizontal">
@@ -167,8 +173,8 @@
             </StackPanel>
         </Border>
 
-        <!-- MAIN CONTENT HOST -->
-        <Grid Grid.Row="1">
+        <!-- MAIN CONTENT HOST (Supports Windows Phone Horizontal Pivot Swipe) -->
+        <Grid x:Name="MainContentHost" Grid.Row="1" ManipulationMode="TranslateX,TranslateRailsX,System" ManipulationCompleted="MainContentHost_ManipulationCompleted">
             <!-- 1. FEED VIEW -->
             <Grid x:Name="FeedViewContainer" Visibility="Visible">
                 <ScrollViewer x:Name="FeedScrollViewer" VerticalScrollBarVisibility="Auto" ViewChanged="FeedScrollViewer_ViewChanged">
@@ -241,16 +247,16 @@
                 </StackPanel>
             </Grid>
 
-            <!-- 2. SEARCH VIEW -->
+            <!-- 2. METRO SEARCH HUB (CLIPS / CREATORS / NICHES + LIVE SUGGESTIONS + OFFICIAL TRENDING TAGS) -->
             <ScrollViewer x:Name="SearchViewContainer" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="12,10,12,20">
-                    <TextBlock Text="SEARCH REDGIFS" FontSize="10" FontWeight="Bold" Foreground="#8C8C98" Margin="0,0,0,6" />
-                    <Grid Margin="0,0,0,14">
+                    <TextBlock Text="SEARCH REDGIFS" FontSize="10" FontWeight="Bold" CharacterSpacing="100" Foreground="#8C8C98" Margin="0,0,0,6" />
+                    <Grid Margin="0,0,0,8">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBox x:Name="ExploreSearchBox" Grid.Column="0" PlaceholderText="Tags, keywords, or @creator..." KeyDown="ExploreSearchBox_KeyDown" Margin="0,0,6,0" />
+                        <TextBox x:Name="ExploreSearchBox" Grid.Column="0" PlaceholderText="Tags, keywords, or @creator..." KeyDown="ExploreSearchBox_KeyDown" TextChanged="ExploreSearchBox_TextChanged" Margin="0,0,6,0" />
                         <Button x:Name="ExploreSearchBtn" Grid.Column="1" Background="Transparent" BorderThickness="0" Padding="0" Click="ExploreSearch_Click">
                             <Border x:Name="ExploreSearchBtnBorder" Background="#D61A33" Padding="14,8">
                                 <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" />
@@ -258,18 +264,57 @@
                         </Button>
                     </Grid>
 
+                    <!-- 3-Way Metro Search Scope Strip -->
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                        <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,14,0" Click="SearchScopeClips_Click">
+                            <Border x:Name="SearchScopeClipsBar" BorderBrush="#D61A33" BorderThickness="0,0,0,2" Padding="2,4">
+                                <TextBlock x:Name="SearchScopeClipsTxt" Text="CLIPS" FontSize="11" FontWeight="Bold" CharacterSpacing="80" Foreground="#FFFFFF" />
+                            </Border>
+                        </Button>
+                        <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,14,0" Click="SearchScopeCreators_Click">
+                            <Border x:Name="SearchScopeCreatorsBar" BorderBrush="Transparent" BorderThickness="0,0,0,2" Padding="2,4">
+                                <TextBlock x:Name="SearchScopeCreatorsTxt" Text="CREATORS" FontSize="11" FontWeight="SemiBold" CharacterSpacing="80" Foreground="#7A7A86" />
+                            </Border>
+                        </Button>
+                        <Button Background="Transparent" BorderThickness="0" Padding="0" Click="SearchScopeNiches_Click">
+                            <Border x:Name="SearchScopeNichesBar" BorderBrush="Transparent" BorderThickness="0,0,0,2" Padding="2,4">
+                                <TextBlock x:Name="SearchScopeNichesTxt" Text="NICHES" FontSize="11" FontWeight="SemiBold" CharacterSpacing="80" Foreground="#7A7A86" />
+                            </Border>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- Live Tag Suggestions from /v2/tags/suggest -->
+                    <StackPanel x:Name="SearchSuggestSection" Visibility="Collapsed" Margin="0,0,0,12">
+                        <TextBlock Text="SUGGESTED TAGS" FontSize="9" FontWeight="Bold" CharacterSpacing="100" Foreground="#D61A33" Margin="0,0,0,6" />
+                        <StackPanel x:Name="SearchSuggestPanel" />
+                    </StackPanel>
+
+                    <!-- Inline Creator / Niche Search Results -->
+                    <ProgressRing x:Name="SearchInlineProgress" Width="28" Height="28" IsActive="False" Foreground="#D61A33" HorizontalAlignment="Center" Margin="0,8" Visibility="Collapsed" />
+                    <StackPanel x:Name="SearchInlineResultsPanel" Margin="0,0,0,12" />
+
                     <Grid x:Name="RecentSearchesHeader" Visibility="Collapsed" Margin="0,4,0,6">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="RECENT SEARCHES" FontSize="10" FontWeight="Bold" Foreground="#8C8C98" VerticalAlignment="Center" />
+                        <TextBlock Text="RECENT SEARCHES" FontSize="10" FontWeight="Bold" CharacterSpacing="100" Foreground="#8C8C98" VerticalAlignment="Center" />
                         <Button Grid.Column="1" Background="Transparent" BorderThickness="0" Padding="4,2" Click="ClearSearchHistory_Click">
                             <TextBlock Text="CLEAR" FontSize="10" FontWeight="Bold" Foreground="#D61A33" />
                         </Button>
                     </Grid>
                     <StackPanel x:Name="RecentSearchesPanel" Margin="0,0,0,14" />
-                    <TextBlock Text="POPULAR TAGS" FontSize="10" FontWeight="Bold" Foreground="#8C8C98" Margin="0,4,0,8" />
+
+                    <Grid Margin="0,4,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="TRENDING TAGS" FontSize="10" FontWeight="Bold" CharacterSpacing="100" Foreground="#8C8C98" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Background="Transparent" BorderThickness="0" Padding="4,2" Click="RefreshTrendingTags_Click">
+                            <TextBlock Text="REFRESH" FontSize="10" FontWeight="Bold" Foreground="#D61A33" />
+                        </Button>
+                    </Grid>
                     <StackPanel x:Name="PopularTagsPanel" Margin="0,0,0,12" />
                 </StackPanel>
             </ScrollViewer>
@@ -411,7 +456,7 @@
                         </Button>
                     </Grid>
 
-                    <TextBlock x:Name="SettingsStatusTxt" Text="RedView Metro for Windows 10 Mobile v0.0.6.2" FontSize="11" Foreground="#8C8C98" TextWrapping="Wrap" Margin="0,4,0,0" />
+                    <TextBlock x:Name="SettingsStatusTxt" Text="RedView Metro for Windows 10 Mobile v0.0.7.0" FontSize="11" Foreground="#8C8C98" TextWrapping="Wrap" Margin="0,4,0,0" />
                 </StackPanel>
             </ScrollViewer>
         </Grid>

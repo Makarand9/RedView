@@ -201,43 +201,222 @@ namespace RedViewW10M.Services
             }
         }
 
+        public string LastResolvedTagQuery { get; private set; }
+
+        public async Task<List<string>> GetTrendingTagsAsync(CancellationToken ct = default(CancellationToken))
+        {
+            List<string> tags = new List<string>();
+            try
+            {
+                JsonObject root = await GetJsonAsync("/tags/trending", ct);
+                JsonArray arr = JsonUtil.GetArray(root, "tags");
+                if (arr != null)
+                {
+                    for (int i = 0; i < arr.Count; i++)
+                    {
+                        if (arr[i].ValueType == JsonValueType.String)
+                        {
+                            string t = arr[i].GetString();
+                            if (!string.IsNullOrWhiteSpace(t)) tags.Add(t.Trim());
+                        }
+                        else if (arr[i].ValueType == JsonValueType.Object)
+                        {
+                            string t = JsonUtil.GetString(arr[i].GetObject(), "name");
+                            if (!string.IsNullOrWhiteSpace(t)) tags.Add(t.Trim());
+                        }
+                    }
+                }
+            }
+            catch (OperationCanceledException) { throw; }
+            catch { }
+            return tags;
+        }
+
+        public async Task<List<string>> GetTagSuggestionsAsync(string query, CancellationToken ct = default(CancellationToken))
+        {
+            List<string> results = new List<string>();
+            string clean = (query ?? "").Trim();
+            while (clean.StartsWith("#")) clean = clean.Substring(1).Trim();
+            if (clean.Length < 1) return results;
+
+            try
+            {
+                string path = "/tags/suggest?query=" + Uri.EscapeDataString(clean);
+                JsonObject root = await GetJsonAsync(path, ct);
+                JsonArray arr = JsonUtil.GetArray(root, "tags") ?? JsonUtil.GetArray(root, "suggestions");
+                if (arr != null)
+                {
+                    for (int i = 0; i < arr.Count; i++)
+                    {
+                        if (arr[i].ValueType == JsonValueType.String)
+                        {
+                            string t = arr[i].GetString();
+                            if (!string.IsNullOrWhiteSpace(t)) results.Add(t.Trim());
+                        }
+                        else if (arr[i].ValueType == JsonValueType.Object)
+                        {
+                            string t = JsonUtil.GetString(arr[i].GetObject(), "name");
+                            if (!string.IsNullOrWhiteSpace(t)) results.Add(t.Trim());
+                        }
+                    }
+                }
+            }
+            catch (OperationCanceledException) { throw; }
+            catch { }
+            return results;
+        }
+
         public async Task<List<GifItem>> SearchGifsAsync(string query, string order, int page, int count = 30, CancellationToken ct = default(CancellationToken))
         {
             string clean = (query ?? "").Trim();
             while (clean.StartsWith("#")) clean = clean.Substring(1).Trim();
+            LastResolvedTagQuery = clean;
             if (string.IsNullOrWhiteSpace(clean)) return await GetGlobalFeedAsync(order, page, count, ct);
 
             int p = ClampPage(page);
             int c = ClampCount(count);
             string ord = MapOrder(order);
-            string encoded = Uri.EscapeDataString(clean.ToLowerInvariant());
 
+            // RedGIFs v2 /gifs/search filters by the 'tags' query parameter (comma-separated).
+            // Passing 'search_text' alone is ignored by the server and returns the global home feed!
+            string normalizedTags = string.Join(",",
+                clean.Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
+                     .Select(t => t.Trim().TrimStart('#').Trim())
+                     .Where(t => !string.IsNullOrWhiteSpace(t)));
+
+            if (string.IsNullOrWhiteSpace(normalizedTags)) return new List<GifItem>();
+
+            List<GifItem> items = await QueryByTagsAsync(normalizedTags, ord, p, c, ct);
+            if (items.Count > 0)
+            {
+                LastResolvedTagQuery = normalizedTags;
+                return items;
+            }
+
+            // If direct tag returned 0 clips, resolve canonical tag via /v2/tags/suggest (just like redgifs.com search bar)
+            if (clean.IndexOf(',') < 0)
+            {
+                List<string> suggestions = await GetTagSuggestionsAsync(clean, ct);
+                if (suggestions.Count > 0)
+                {
+                    string bestTag = suggestions[0];
+                    LastResolvedTagQuery = bestTag;
+                    items = await QueryByTagsAsync(bestTag, ord, p, c, ct);
+                    if (items.Count > 0) return items;
+                }
+
+                // Multi-word fallback: try comma-joining individual words as combined tags
+                string[] words = clean.Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                if (words.Length > 1)
+                {
+                    string multiTag = string.Join(",", words);
+                    items = await QueryByTagsAsync(multiTag, ord, p, c, ct);
+                    if (items.Count > 0)
+                    {
+                        LastResolvedTagQuery = multiTag;
+                        return items;
+                    }
+                }
+            }
+
+            return new List<GifItem>();
+        }
+
+        private async Task<List<GifItem>> QueryByTagsAsync(string tagsParam, string ord, int page, int count, CancellationToken ct)
+        {
+            string encoded = Uri.EscapeDataString(tagsParam);
             try
             {
-                string path = "/gifs/search?search_text=" + encoded +
-                              "&order=" + Uri.EscapeDataString(ord) + "&type=g&count=" + c + "&page=" + p;
+                string path = "/gifs/search?tags=" + encoded +
+                              "&order=" + Uri.EscapeDataString(ord) + "&type=g&count=" + count + "&page=" + page;
                 JsonObject root = await GetJsonAsync(path, ct);
-                List<GifItem> items = ParseGifList(root);
-                if (items.Count > 0 || clean.IndexOf(' ') < 0) return items;
-
-                // Secondary canonical tag fallback for multi-word queries (e.g. "red dress" -> "red-dress")
-                string hyphenated = Uri.EscapeDataString(clean.ToLowerInvariant().Replace(' ', '-'));
-                JsonObject root2 = await GetJsonAsync("/gifs/search?search_text=" + hyphenated +
-                    "&order=" + Uri.EscapeDataString(ord) + "&type=g&count=" + c + "&page=" + p, ct);
-                return ParseGifList(root2);
+                return ParseGifList(root);
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex)
             {
-                if (ord != "trending" && ex.Message.IndexOf("400", StringComparison.Ordinal) >= 0)
+                if (ex.Message.IndexOf("400", StringComparison.Ordinal) >= 0)
                 {
-                    string path = "/gifs/search?search_text=" + encoded +
-                                  "&order=trending&type=g&count=" + c + "&page=" + p;
-                    JsonObject root = await GetJsonAsync(path, ct);
-                    return ParseGifList(root);
+                    if (ord != "trending")
+                    {
+                        try
+                        {
+                            string path = "/gifs/search?tags=" + encoded + "&order=trending&type=g&count=" + count + "&page=" + page;
+                            JsonObject root = await GetJsonAsync(path, ct);
+                            return ParseGifList(root);
+                        }
+                        catch { return new List<GifItem>(); }
+                    }
+                    return new List<GifItem>();
                 }
                 throw;
             }
+        }
+
+        public async Task<List<CreatorProfile>> SearchCreatorsAsync(string query, int page = 1, int count = 24, CancellationToken ct = default(CancellationToken))
+        {
+            List<CreatorProfile> list = new List<CreatorProfile>();
+            string clean = (query ?? "").Trim().TrimStart('@').Trim();
+            if (string.IsNullOrWhiteSpace(clean)) return list;
+            try
+            {
+                string path = "/creators/search/best?search_text=" + Uri.EscapeDataString(clean) + "&order=trending&count=" + ClampCount(count) + "&page=" + ClampPage(page);
+                JsonObject root = await GetJsonAsync(path, ct);
+                JsonArray arr = JsonUtil.GetArray(root, "items") ?? JsonUtil.GetArray(root, "creators") ?? JsonUtil.GetArray(root, "users");
+                if (arr != null)
+                {
+                    for (int i = 0; i < arr.Count; i++)
+                    {
+                        if (arr[i].ValueType != JsonValueType.Object) continue;
+                        JsonObject o = arr[i].GetObject();
+                        CreatorProfile p = new CreatorProfile();
+                        p.UserName = JsonUtil.GetString(o, "username");
+                        if (string.IsNullOrEmpty(p.UserName)) p.UserName = JsonUtil.GetString(o, "userName");
+                        p.Name = JsonUtil.GetString(o, "name", p.UserName);
+                        p.Description = JsonUtil.GetString(o, "description");
+                        p.Followers = (long)JsonUtil.GetDouble(o, "followers", 0);
+                        p.GifsCount = (long)JsonUtil.GetDouble(o, "gifs", 0);
+                        p.Views = (long)JsonUtil.GetDouble(o, "views", 0);
+                        p.Verified = JsonUtil.GetBool(o, "verified", false);
+                        p.ProfileImageUrl = JsonUtil.GetString(o, "profileImageUrl");
+                        if (!string.IsNullOrEmpty(p.UserName)) list.Add(p);
+                    }
+                }
+            }
+            catch (OperationCanceledException) { throw; }
+            catch { }
+            return list;
+        }
+
+        public async Task<List<NicheItem>> SearchNichesAsync(string query, int page = 1, int count = 24, CancellationToken ct = default(CancellationToken))
+        {
+            List<NicheItem> list = new List<NicheItem>();
+            string clean = (query ?? "").Trim().TrimStart('#').Trim();
+            if (string.IsNullOrWhiteSpace(clean)) return list;
+            try
+            {
+                JsonObject root = await GetJsonAsync("/niches?search_text=" + Uri.EscapeDataString(clean) + "&count=" + ClampCount(count) + "&page=" + ClampPage(page), ct);
+                JsonArray arr = JsonUtil.GetArray(root, "niches");
+                if (arr != null)
+                {
+                    for (int i = 0; i < arr.Count; i++)
+                    {
+                        if (arr[i].ValueType != JsonValueType.Object) continue;
+                        JsonObject o = arr[i].GetObject();
+                        NicheItem n = new NicheItem();
+                        n.Id = JsonUtil.GetString(o, "id");
+                        n.Name = JsonUtil.GetString(o, "name", n.Id);
+                        n.Description = JsonUtil.GetString(o, "description");
+                        n.Subscribers = (long)JsonUtil.GetDouble(o, "subscribers", 0);
+                        n.GifsCount = (long)JsonUtil.GetDouble(o, "gifs", 0);
+                        n.ThumbnailUrl = JsonUtil.GetString(o, "thumbnail");
+                        if (!string.IsNullOrEmpty(n.Id)) list.Add(n);
+                    }
+                }
+            }
+            catch (OperationCanceledException) { throw; }
+            catch { }
+            return list;
         }
 
         public async Task<List<GifItem>> GetCreatorGifsAsync(string userName, string order, int page, int count = 30)

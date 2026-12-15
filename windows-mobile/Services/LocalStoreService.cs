@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using RedViewW10M.Models;
 using Windows.Data.Json;
@@ -12,8 +13,10 @@ namespace RedViewW10M.Services
     public class LocalStoreService
     {
         private const string DataFileName = "redview_data.json";
+        private const string BackupFileName = "redview_data.json.bak";
         private const int MaxHistory = 200;
         private const int MaxSearchHistory = 50;
+        private static readonly SemaphoreSlim _ioLock = new SemaphoreSlim(1, 1);
 
         public LocalUserData Data { get; private set; }
 
@@ -24,32 +27,61 @@ namespace RedViewW10M.Services
 
         public async Task LoadAsync()
         {
+            await _ioLock.WaitAsync();
             try
             {
                 StorageFolder folder = ApplicationData.Current.LocalFolder;
-                IStorageItem item = await folder.TryGetItemAsync(DataFileName);
-                if (item is StorageFile)
-                {
-                    string jsonText = await FileIO.ReadTextAsync((StorageFile)item);
-                    ImportFromJsonText(jsonText);
-                }
+                if (await TryLoadFileAsync(folder, DataFileName)) return;
+                if (await TryLoadFileAsync(folder, BackupFileName)) return;
             }
             catch
             {
-                Data = new LocalUserData();
             }
+            finally
+            {
+                _ioLock.Release();
+            }
+        }
+
+        private async Task<bool> TryLoadFileAsync(StorageFolder folder, string fileName)
+        {
+            try
+            {
+                IStorageItem item = await folder.TryGetItemAsync(fileName);
+                if (item is StorageFile)
+                {
+                    string jsonText = await FileIO.ReadTextAsync((StorageFile)item);
+                    return ImportFromJsonText(jsonText);
+                }
+            }
+            catch { }
+            return false;
         }
 
         public async Task SaveAsync()
         {
+            await _ioLock.WaitAsync();
             try
             {
                 StorageFolder folder = ApplicationData.Current.LocalFolder;
-                StorageFile file = await folder.CreateFileAsync(DataFileName, CreationCollisionOption.ReplaceExisting);
-                await FileIO.WriteTextAsync(file, ExportToJsonText());
+                string payload = await Task.Run(() => ExportToJsonText());
+                if (string.IsNullOrWhiteSpace(payload)) return;
+
+                string tmpName = DataFileName + ".tmp";
+                StorageFile tmp = await folder.CreateFileAsync(tmpName, CreationCollisionOption.ReplaceExisting);
+                await FileIO.WriteTextAsync(tmp, payload);
+                await tmp.RenameAsync(DataFileName, NameCollisionOption.ReplaceExisting);
+
+                StorageFile bakTmp = await folder.CreateFileAsync(BackupFileName + ".tmp", CreationCollisionOption.ReplaceExisting);
+                await FileIO.WriteTextAsync(bakTmp, payload);
+                await bakTmp.RenameAsync(BackupFileName, NameCollisionOption.ReplaceExisting);
             }
             catch
             {
+            }
+            finally
+            {
+                _ioLock.Release();
             }
         }
 

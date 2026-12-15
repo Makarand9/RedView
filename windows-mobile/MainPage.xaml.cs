@@ -33,6 +33,10 @@ namespace RedViewW10M
         private ThemePalette _palette = ThemeService.GetPalette("AMOLED Crimson");
         private string _activePivot = "ForYou"; // ForYou, Following, Niches, Creators, Saved, History, Settings, Search
         private string _contextMode = "None";   // None, Search, Creator, Niche
+        private string _searchScope = "CLIPS";  // CLIPS, CREATORS, NICHES
+        private CancellationTokenSource _suggestCts;
+        private List<string> _officialTrendingTags = new List<string>();
+        private static readonly string[] PivotOrder = new string[] { "ForYou", "Following", "Search", "Niches", "Creators", "Saved", "History", "Settings" };
         private string _contextValue = "";
         private string _contextTitle = "";
 
@@ -433,9 +437,15 @@ namespace RedViewW10M
             UpdateBottomNavHighlights();
             UpdateTopControlsUI();
 
+            ScrollActivePivotIntoView(pivot);
+
             if (pivot == "Search")
             {
                 RenderRecentSearches();
+                if (_officialTrendingTags.Count == 0)
+                {
+                    var tTags = LoadTrendingTagsAsync(false);
+                }
             }
             else if (pivot == "Niches")
             {
@@ -457,6 +467,36 @@ namespace RedViewW10M
             {
                 await LoadFeedAsync(true);
             }
+        }
+
+        private void ScrollActivePivotIntoView(string pivot)
+        {
+            try
+            {
+                int idx = Array.IndexOf(PivotOrder, pivot);
+                if (idx >= 0 && PivotStripScroll != null)
+                {
+                    double targetX = Math.Max(0, idx * 105.0 - 12.0);
+                    PivotStripScroll.ChangeView(targetX, null, null, false);
+                }
+            }
+            catch { }
+        }
+
+        private async void MainContentHost_ManipulationCompleted(object sender, ManipulationCompletedRoutedEventArgs e)
+        {
+            if (_isPlayerOpen || _contextMode != "None" || AppLockOverlay.Visibility == Visibility.Visible) return;
+            double dx = e.Cumulative.Translation.X;
+            double dy = e.Cumulative.Translation.Y;
+            if (Math.Abs(dx) < 68 || Math.Abs(dx) < Math.Abs(dy) * 1.45) return;
+
+            int idx = Array.IndexOf(PivotOrder, _activePivot);
+            if (idx < 0) return;
+            int nextIdx = dx < 0 ? (idx + 1) : (idx - 1);
+            if (nextIdx < 0 || nextIdx >= PivotOrder.Length) return;
+            string nextPivot = PivotOrder[nextIdx];
+            bool reload = IsFeedPivot(nextPivot);
+            await SwitchPivotAsync(nextPivot, reload);
         }
 
         private void UpdatePivotHighlights()
@@ -516,10 +556,12 @@ namespace RedViewW10M
                 layoutLabel += " " + s.GridColumns + "c";
             LayoutCycleTxt.Text = layoutLabel;
 
-            if (_contextMode == "None" && _activePivot == "Saved")
-                SortCycleTxt.Text = s.RandomizeFavorites ? "shuffle" : "saved";
-            else
-                SortCycleTxt.Text = FormatSortLabel(s.SortOrder).ToLowerInvariant();
+            string sortLbl = (_contextMode == "None" && _activePivot == "Saved")
+                ? (s.RandomizeFavorites ? "SHUFFLE" : "SAVED")
+                : FormatSortLabel(s.SortOrder);
+            SortCycleTxt.Text = sortLbl.ToLowerInvariant();
+            if (SortFilterTxt != null) SortFilterTxt.Text = sortLbl;
+            if (SortFilterBorder != null) SortFilterBorder.Background = _palette.AccentBrush;
         }
 
         private void UpdateQuickFilterUI()
@@ -771,6 +813,12 @@ namespace RedViewW10M
             string clean = query.Trim();
             while (clean.StartsWith("#")) clean = clean.Substring(1).Trim();
             if (string.IsNullOrWhiteSpace(clean)) return;
+
+            if (_isPlayerOpen) ClosePlayer();
+            TagsSheetOverlay.Visibility = Visibility.Collapsed;
+            CommandDrawerPanel.Visibility = Visibility.Collapsed;
+            SearchSuggestSection.Visibility = Visibility.Collapsed;
+
             _store.RecordSearch(clean);
             await _store.SaveAsync();
 
@@ -780,11 +828,12 @@ namespace RedViewW10M
                 return;
             }
 
+            ExploreSearchBox.Text = clean;
             _contextMode = "Search";
             _contextValue = clean;
             _contextTitle = "#" + clean;
             ContextTitleTxt.Text = _contextTitle;
-            ContextSubTxt.Text = "REDGIFS SEARCH";
+            ContextSubTxt.Text = "TAG SEARCH  •  " + FormatSortLabel(_store.Data.Settings.SortOrder);
             ContextActionBtn.Visibility = Visibility.Collapsed;
 
             await SwitchPivotAsync("ForYou", false);
@@ -862,6 +911,9 @@ namespace RedViewW10M
         private async Task OpenNicheAsync(NicheItem niche)
         {
             if (niche == null || string.IsNullOrEmpty(niche.Id)) return;
+            if (_isPlayerOpen) ClosePlayer();
+            TagsSheetOverlay.Visibility = Visibility.Collapsed;
+            CommandDrawerPanel.Visibility = Visibility.Collapsed;
             _contextMode = "Niche";
             _contextValue = niche.Id;
             _contextTitle = niche.Name;
@@ -949,8 +1001,24 @@ namespace RedViewW10M
                 List<GifItem> fetched = new List<GifItem>();
                 string order = _store.Data.Settings.SortOrder;
 
+                bool needsNet = !(_contextMode == "None" && _activePivot == "Saved");
+                if (needsNet && !IsInternetAvailable())
+                {
+                    if (reset) SetFeedState(false, "YOU ARE OFFLINE", "Reconnect to load live feeds, or swipe to SAVED / HISTORY to browse offline.", true);
+                    else { LoadMoreTxt.Text = "LOAD MORE CLIPS"; ShowToast("Offline — cannot load more."); }
+                    _isLoadingFeed = false;
+                    return;
+                }
+
                 if (_contextMode == "Search")
+                {
                     fetched = await _api.SearchGifsAsync(_contextValue, order, _currentPage, 30, ct);
+                    if (!string.IsNullOrWhiteSpace(_api.LastResolvedTagQuery))
+                    {
+                        ContextTitleTxt.Text = "#" + _api.LastResolvedTagQuery;
+                        ContextSubTxt.Text = "TAG SEARCH  •  " + FormatSortLabel(order);
+                    }
+                }
                 else if (_contextMode == "Creator")
                     fetched = await _api.GetCreatorGifsAsync(_contextValue, order, _currentPage, 30);
                 else if (_contextMode == "Niche")
@@ -2132,18 +2200,216 @@ namespace RedViewW10M
             }
         }
 
+        private static bool IsInternetAvailable()
+        {
+            try
+            {
+                var profile = Windows.Networking.Connectivity.NetworkInformation.GetInternetConnectionProfile();
+                if (profile == null) return false;
+                var lvl = profile.GetNetworkConnectivityLevel();
+                return lvl == Windows.Networking.Connectivity.NetworkConnectivityLevel.InternetAccess
+                    || lvl == Windows.Networking.Connectivity.NetworkConnectivityLevel.ConstrainedInternetAccess;
+            }
+            catch { return true; }
+        }
+
         // ==================== SEARCH ====================
         private async void ExploreSearch_Click(object sender, RoutedEventArgs e)
         {
-            await OpenSearchAsync(ExploreSearchBox.Text);
+            await ExecuteScopedSearchAsync(ExploreSearchBox.Text);
         }
 
         private async void ExploreSearchBox_KeyDown(object sender, KeyRoutedEventArgs e)
         {
             if (e.Key == VirtualKey.Enter)
             {
-                await OpenSearchAsync(ExploreSearchBox.Text);
+                await ExecuteScopedSearchAsync(ExploreSearchBox.Text);
             }
+        }
+
+        private async void ExploreSearchBox_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            string q = (ExploreSearchBox.Text ?? "").Trim().TrimStart('#').Trim();
+            if (_suggestCts != null)
+            {
+                try { _suggestCts.Cancel(); } catch { }
+                try { _suggestCts.Dispose(); } catch { }
+            }
+            if (q.Length < 2 || q.StartsWith("@") || _searchScope != "CLIPS")
+            {
+                SearchSuggestSection.Visibility = Visibility.Collapsed;
+                SearchSuggestPanel.Children.Clear();
+                return;
+            }
+
+            _suggestCts = new CancellationTokenSource();
+            CancellationToken ct = _suggestCts.Token;
+            try
+            {
+                await Task.Delay(320, ct);
+                if (ct.IsCancellationRequested || !IsInternetAvailable()) return;
+                List<string> suggestions = await _api.GetTagSuggestionsAsync(q, ct);
+                if (ct.IsCancellationRequested) return;
+                SearchSuggestPanel.Children.Clear();
+                if (suggestions.Count == 0)
+                {
+                    SearchSuggestSection.Visibility = Visibility.Collapsed;
+                    return;
+                }
+                SearchSuggestSection.Visibility = Visibility.Visible;
+                StackPanel row = null;
+                int cap = Math.Min(suggestions.Count, 12);
+                for (int i = 0; i < cap; i++)
+                {
+                    if (i % 3 == 0)
+                    {
+                        row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
+                        SearchSuggestPanel.Children.Add(row);
+                    }
+                    string capTag = suggestions[i];
+                    row.Children.Add(MakeTagStripTile("#" + capTag, false, async () => await OpenSearchAsync(capTag)));
+                }
+            }
+            catch { }
+        }
+
+        private void UpdateSearchScopeUI()
+        {
+            SolidColorBrush transparent = new SolidColorBrush(Colors.Transparent);
+            SearchScopeClipsBar.BorderBrush = _searchScope == "CLIPS" ? _palette.AccentBrush : transparent;
+            SearchScopeClipsTxt.Foreground = _searchScope == "CLIPS" ? _palette.TextPrimaryBrush : _palette.TextSecondaryBrush;
+            SearchScopeCreatorsBar.BorderBrush = _searchScope == "CREATORS" ? _palette.AccentBrush : transparent;
+            SearchScopeCreatorsTxt.Foreground = _searchScope == "CREATORS" ? _palette.TextPrimaryBrush : _palette.TextSecondaryBrush;
+            SearchScopeNichesBar.BorderBrush = _searchScope == "NICHES" ? _palette.AccentBrush : transparent;
+            SearchScopeNichesTxt.Foreground = _searchScope == "NICHES" ? _palette.TextPrimaryBrush : _palette.TextSecondaryBrush;
+        }
+
+        private async void SearchScopeClips_Click(object sender, RoutedEventArgs e)
+        {
+            _searchScope = "CLIPS";
+            UpdateSearchScopeUI();
+            SearchInlineResultsPanel.Children.Clear();
+            if (!string.IsNullOrWhiteSpace(ExploreSearchBox.Text)) await ExecuteScopedSearchAsync(ExploreSearchBox.Text);
+        }
+
+        private async void SearchScopeCreators_Click(object sender, RoutedEventArgs e)
+        {
+            _searchScope = "CREATORS";
+            UpdateSearchScopeUI();
+            SearchSuggestSection.Visibility = Visibility.Collapsed;
+            if (!string.IsNullOrWhiteSpace(ExploreSearchBox.Text)) await ExecuteScopedSearchAsync(ExploreSearchBox.Text);
+        }
+
+        private async void SearchScopeNiches_Click(object sender, RoutedEventArgs e)
+        {
+            _searchScope = "NICHES";
+            UpdateSearchScopeUI();
+            SearchSuggestSection.Visibility = Visibility.Collapsed;
+            if (!string.IsNullOrWhiteSpace(ExploreSearchBox.Text)) await ExecuteScopedSearchAsync(ExploreSearchBox.Text);
+        }
+
+        private async Task ExecuteScopedSearchAsync(string query)
+        {
+            string clean = (query ?? "").Trim();
+            if (string.IsNullOrWhiteSpace(clean)) return;
+
+            if (_searchScope == "CLIPS" || clean.StartsWith("@"))
+            {
+                await OpenSearchAsync(clean);
+                return;
+            }
+
+            if (!IsInternetAvailable())
+            {
+                ShowToast("Offline — reconnect to search.");
+                return;
+            }
+
+            _store.RecordSearch(clean);
+            await _store.SaveAsync();
+            SearchInlineResultsPanel.Children.Clear();
+            SearchInlineProgress.Visibility = Visibility.Visible;
+            SearchInlineProgress.IsActive = true;
+
+            try
+            {
+                if (_searchScope == "CREATORS")
+                {
+                    List<CreatorProfile> creators = await _api.SearchCreatorsAsync(clean, 1, 24);
+                    if (creators.Count == 0)
+                    {
+                        SearchInlineResultsPanel.Children.Add(new TextBlock { Text = "No creators matched '" + clean + "'.", FontSize = 12, Foreground = _palette.TextSecondaryBrush, Margin = new Thickness(0, 6, 0, 6) });
+                    }
+                    else
+                    {
+                        foreach (CreatorProfile p in creators)
+                        {
+                            CreatorProfile capP = p;
+                            Border card = new Border { Background = _palette.SurfaceBrush, BorderBrush = _palette.AccentBrush, BorderThickness = new Thickness(3, 0, 0, 0), Padding = new Thickness(10, 8, 10, 8), Margin = new Thickness(0, 0, 0, 6) };
+                            StackPanel sp = new StackPanel();
+                            sp.Children.Add(new TextBlock { Text = "@" + capP.UserName + (capP.Verified ? "  ✓" : ""), FontSize = 14, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Foreground = _palette.TextPrimaryBrush });
+                            sp.Children.Add(new TextBlock { Text = GifItem.FormatCount(capP.Followers) + " followers  •  " + GifItem.FormatCount(capP.GifsCount) + " clips", FontSize = 11, Foreground = _palette.TextSecondaryBrush });
+                            Button b = new Button { Background = new SolidColorBrush(Colors.Transparent), BorderThickness = new Thickness(0), Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Content = sp };
+                            b.Click += async (s, args) => await OpenCreatorAsync(capP.UserName);
+                            card.Child = b;
+                            SearchInlineResultsPanel.Children.Add(card);
+                        }
+                    }
+                }
+                else if (_searchScope == "NICHES")
+                {
+                    List<NicheItem> niches = await _api.SearchNichesAsync(clean, 1, 24);
+                    if (niches.Count == 0)
+                    {
+                        SearchInlineResultsPanel.Children.Add(new TextBlock { Text = "No niches matched '" + clean + "'.", FontSize = 12, Foreground = _palette.TextSecondaryBrush, Margin = new Thickness(0, 6, 0, 6) });
+                    }
+                    else
+                    {
+                        foreach (NicheItem n in niches)
+                        {
+                            NicheItem capN = n;
+                            Border card = new Border { Background = _palette.SurfaceBrush, BorderBrush = _palette.AccentBrush, BorderThickness = new Thickness(3, 0, 0, 0), Padding = new Thickness(10, 8, 10, 8), Margin = new Thickness(0, 0, 0, 6) };
+                            StackPanel sp = new StackPanel();
+                            sp.Children.Add(new TextBlock { Text = capN.Name, FontSize = 14, FontWeight = Windows.UI.Text.FontWeights.SemiBold, Foreground = _palette.TextPrimaryBrush });
+                            sp.Children.Add(new TextBlock { Text = GifItem.FormatCount(capN.Subscribers) + " members  •  " + GifItem.FormatCount(capN.GifsCount) + " clips", FontSize = 11, Foreground = _palette.TextSecondaryBrush });
+                            Button b = new Button { Background = new SolidColorBrush(Colors.Transparent), BorderThickness = new Thickness(0), Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Content = sp };
+                            b.Click += async (s, args) => await OpenNicheAsync(capN);
+                            card.Child = b;
+                            SearchInlineResultsPanel.Children.Add(card);
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                ShowToast("Search error: " + ex.Message);
+            }
+            finally
+            {
+                SearchInlineProgress.IsActive = false;
+                SearchInlineProgress.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        private async void RefreshTrendingTags_Click(object sender, RoutedEventArgs e)
+        {
+            await LoadTrendingTagsAsync(true);
+        }
+
+        private async Task LoadTrendingTagsAsync(bool showToast)
+        {
+            if (!IsInternetAvailable()) return;
+            try
+            {
+                List<string> live = await _api.GetTrendingTagsAsync();
+                if (live.Count > 0)
+                {
+                    _officialTrendingTags = live;
+                    RenderPopularTags();
+                    if (showToast) ShowToast("Loaded " + live.Count + " trending tags");
+                }
+            }
+            catch { }
         }
 
         private async void ClearSearchHistory_Click(object sender, RoutedEventArgs e)
@@ -2196,7 +2462,11 @@ namespace RedViewW10M
         {
             PopularTagsPanel.Children.Clear();
             List<string> tags = new List<string>();
-            if (_rawItems.Count > 0)
+            if (_officialTrendingTags.Count > 0)
+            {
+                tags.AddRange(_officialTrendingTags.Take(24));
+            }
+            else if (_rawItems.Count > 0)
             {
                 Dictionary<string, int> counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
                 foreach (GifItem g in _rawItems)
