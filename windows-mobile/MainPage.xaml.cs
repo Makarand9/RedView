@@ -21,6 +21,7 @@ using Windows.UI.Xaml.Controls.Primitives;
 using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Media;
 using Windows.UI.Xaml.Media.Imaging;
+using Windows.UI.Xaml.Shapes;
 
 namespace RedViewW10M
 {
@@ -59,6 +60,15 @@ namespace RedViewW10M
         private string _appLockMode = "Unlock"; // Unlock, SetNew, ConfirmNew, VerifyChange, VerifyDisable
         private string _pinEntry = "";
         private string _pinFirstEntry = "";
+        private DateTimeOffset? _lastBackgroundUtc = null;
+        private bool _suppressNextDeactivateLock = false;
+        private string _activeLockMethod = "PIN"; // PIN or Pattern
+        private List<int> _patternPoints = new List<int>();
+        private string _patternFirstEntry = "";
+        private bool _isDrawingPattern = false;
+        private Point _patternCurrentPointer = new Point(0, 0);
+        private Border[] _patternNodeBoxes = new Border[9];
+        private Border[] _patternNodeCores = new Border[9];
 
         // Player state
         private List<GifItem> _playerItems = new List<GifItem>();
@@ -121,6 +131,12 @@ namespace RedViewW10M
             _isInitialized = true;
 
             SystemNavigationManager.GetForCurrentView().BackRequested += OnBackRequested;
+            try
+            {
+                Window.Current.Activated += CurrentWindow_Activated;
+                Window.Current.VisibilityChanged += CurrentWindow_VisibilityChanged;
+            }
+            catch { }
             AcquireDisplayKeepAlive();
 
             await _store.LoadAsync();
@@ -138,7 +154,8 @@ namespace RedViewW10M
             UpdateQuickFilterUI();
             BuildSettingsUI();
             UpdateAppLockDrawerButton();
-            if (_store.Data.Settings.AppLockEnabled && !string.IsNullOrEmpty(_store.Data.Settings.AppLockPinHash))
+            InitPatternGridVisuals();
+            if (IsAppLockActive())
             {
                 OpenAppLock("Unlock");
             }
@@ -175,22 +192,96 @@ namespace RedViewW10M
         private void App_Suspending(object sender, Windows.ApplicationModel.SuspendingEventArgs e)
         {
             ReleaseDisplayKeepAlive();
-            if (_isInitialized && _store.Data.Settings.AppLockEnabled && _store.Data.Settings.LockOnResume && !string.IsNullOrEmpty(_store.Data.Settings.AppLockPinHash))
-            {
-                try { if (_isPlayerOpen) { PlayerMedia.Pause(); _isPaused = true; } } catch { }
-                OpenAppLock("Unlock");
-            }
+            HandleAppBackgrounded(true);
         }
 
         private void App_Resuming(object sender, object e)
         {
             AcquireDisplayKeepAlive();
-            if (_isInitialized && _store.Data.Settings.AppLockEnabled && _store.Data.Settings.LockOnResume && !string.IsNullOrEmpty(_store.Data.Settings.AppLockPinHash))
+            HandleAppForegrounded();
+        }
+
+        private void CurrentWindow_Activated(object sender, WindowActivatedEventArgs e)
+        {
+            if (!_isInitialized) return;
+            if (e.WindowActivationState == CoreWindowActivationState.Deactivated)
             {
-                if (AppLockOverlay.Visibility != Visibility.Visible)
+                HandleAppBackgrounded(false);
+            }
+            else
+            {
+                HandleAppForegrounded();
+            }
+        }
+
+        private void CurrentWindow_VisibilityChanged(object sender, VisibilityChangedEventArgs e)
+        {
+            if (!_isInitialized) return;
+            if (!e.Visible)
+            {
+                HandleAppBackgrounded(true);
+            }
+            else
+            {
+                HandleAppForegrounded();
+            }
+        }
+
+        private void HandleAppBackgrounded(bool isFullSuspend)
+        {
+            if (!_isInitialized) return;
+            if (_suppressNextDeactivateLock) return;
+
+            AppSettings s = _store.Data.Settings;
+            bool lockActive = IsAppLockActive();
+
+            if (s.PrivacyShieldEnabled || lockActive)
+            {
+                PrivacyShieldOverlay.Visibility = Visibility.Visible;
+                try { if (_isPlayerOpen) { PlayerMedia.Pause(); _isPaused = true; } } catch { }
+            }
+
+            if (lockActive)
+            {
+                if (_lastBackgroundUtc == null) _lastBackgroundUtc = DateTimeOffset.UtcNow;
+                if (s.AppLockTiming == "Immediate")
                 {
                     OpenAppLock("Unlock");
                 }
+            }
+        }
+
+        private void HandleAppForegrounded()
+        {
+            if (!_isInitialized) return;
+            _suppressNextDeactivateLock = false;
+            PrivacyShieldOverlay.Visibility = Visibility.Collapsed;
+
+            AppSettings s = _store.Data.Settings;
+            bool lockActive = IsAppLockActive();
+            if (!lockActive)
+            {
+                _lastBackgroundUtc = null;
+                return;
+            }
+
+            if (AppLockOverlay.Visibility == Visibility.Visible)
+            {
+                _lastBackgroundUtc = null;
+                return;
+            }
+
+            double awaySec = _lastBackgroundUtc.HasValue
+                ? (DateTimeOffset.UtcNow - _lastBackgroundUtc.Value).TotalSeconds
+                : 0;
+            _lastBackgroundUtc = null;
+
+            string timing = s.AppLockTiming ?? "Immediate";
+            if (timing == "Immediate" ||
+                (timing == "1m" && awaySec >= 60) ||
+                (timing == "5m" && awaySec >= 300))
+            {
+                OpenAppLock("Unlock");
             }
         }
 
@@ -291,6 +382,7 @@ namespace RedViewW10M
             PlayerProgressRing.Foreground = _palette.AccentBrush;
             ToastBorder.Background = _palette.AccentBrush;
             AppLockOverlay.Background = _palette.BackgroundBrush;
+            PrivacyShieldOverlay.Background = _palette.BackgroundBrush;
             PinDot0.Background = _palette.AccentBrush;
             PinDot1.Background = _palette.AccentBrush;
             PinDot2.Background = _palette.AccentBrush;
@@ -2481,8 +2573,7 @@ namespace RedViewW10M
             AutoScrollToggle.IsOn = s.AutoScroll;
             StartMutedToggle.IsOn = s.StartMuted;
             RandomizeFavsToggle.IsOn = s.RandomizeFavorites;
-            LockOnResumeToggle.IsOn = s.LockOnResume;
-            LockOnResumeToggle.IsEnabled = s.AppLockEnabled;
+            PrivacyShieldToggle.IsOn = s.PrivacyShieldEnabled;
             ApiUrlBox.Text = s.ApiBaseUrl;
             RefreshCacheSizeLabelAsync();
             _suppressToggleEvents = false;
@@ -2671,7 +2762,7 @@ namespace RedViewW10M
             _store.Data.Settings.AutoScroll = AutoScrollToggle.IsOn;
             _store.Data.Settings.StartMuted = StartMutedToggle.IsOn;
             _store.Data.Settings.RandomizeFavorites = RandomizeFavsToggle.IsOn;
-            _store.Data.Settings.LockOnResume = LockOnResumeToggle.IsOn;
+            _store.Data.Settings.PrivacyShieldEnabled = PrivacyShieldToggle.IsOn;
             _isMuted = StartMutedToggle.IsOn;
             await _store.SaveAsync();
             UpdateTopControlsUI();
@@ -2679,14 +2770,18 @@ namespace RedViewW10M
 
         private async void ExportData_Click(object sender, RoutedEventArgs e)
         {
+            _suppressNextDeactivateLock = true;
             string msg = await _store.ExportToFileAsync();
+            _suppressNextDeactivateLock = false;
             SettingsStatusTxt.Text = msg;
             ShowToast(msg);
         }
 
         private async void ImportData_Click(object sender, RoutedEventArgs e)
         {
+            _suppressNextDeactivateLock = true;
             string msg = await _store.ImportFromFileAsync();
+            _suppressNextDeactivateLock = false;
             SettingsStatusTxt.Text = msg;
             ApplyTheme(_store.Data.Settings.Theme);
             UpdateTopControlsUI();
@@ -2722,80 +2817,331 @@ namespace RedViewW10M
             ShowToast("API URL updated");
         }
 
-        // ==================== METRO PIN APP LOCK ====================
-        private static string HashPin(string pin)
+        // ==================== METRO PIN & PATTERN APP LOCK ====================
+        private bool HasPinConfigured()
+        {
+            return !string.IsNullOrEmpty(_store.Data.Settings.AppLockPinHash);
+        }
+
+        private bool HasPatternConfigured()
+        {
+            return !string.IsNullOrEmpty(_store.Data.Settings.AppLockPatternHash);
+        }
+
+        private bool IsAppLockActive()
+        {
+            return _store.Data.Settings.AppLockEnabled && (HasPinConfigured() || HasPatternConfigured());
+        }
+
+        private static string HashSecret(string raw)
         {
             try
             {
                 HashAlgorithmProvider alg = HashAlgorithmProvider.OpenAlgorithm(HashAlgorithmNames.Sha256);
-                IBuffer buf = CryptographicBuffer.ConvertStringToBinary("RedViewW10M::" + (pin ?? ""), BinaryStringEncoding.Utf8);
+                IBuffer buf = CryptographicBuffer.ConvertStringToBinary("RedViewW10M::" + (raw ?? ""), BinaryStringEncoding.Utf8);
                 IBuffer hashed = alg.HashData(buf);
                 return CryptographicBuffer.EncodeToHexString(hashed);
             }
             catch
             {
-                return pin ?? "";
+                return raw ?? "";
             }
+        }
+
+        private static Point GetPatternNodeCenter(int index)
+        {
+            int col = index % 3;
+            int row = index / 3;
+            return new Point(40.0 + col * 80.0, 40.0 + row * 80.0);
+        }
+
+        private void InitPatternGridVisuals()
+        {
+            PatternNodesCanvas.Children.Clear();
+            for (int i = 0; i < 9; i++)
+            {
+                Point c = GetPatternNodeCenter(i);
+                Border core = new Border
+                {
+                    Width = 10,
+                    Height = 10,
+                    Background = new SolidColorBrush(Color.FromArgb(255, 110, 110, 125)),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                Border box = new Border
+                {
+                    Width = 34,
+                    Height = 34,
+                    Background = new SolidColorBrush(Color.FromArgb(255, 14, 14, 18)),
+                    BorderBrush = new SolidColorBrush(Color.FromArgb(255, 48, 48, 60)),
+                    BorderThickness = new Thickness(2),
+                    Child = core
+                };
+                Canvas.SetLeft(box, c.X - 17.0);
+                Canvas.SetTop(box, c.Y - 17.0);
+                PatternNodesCanvas.Children.Add(box);
+                _patternNodeBoxes[i] = box;
+                _patternNodeCores[i] = core;
+            }
+        }
+
+        private void RenderPatternVisuals()
+        {
+            PatternLinesCanvas.Children.Clear();
+            SolidColorBrush accent = _palette.AccentBrush;
+            SolidColorBrush idleBorder = new SolidColorBrush(Color.FromArgb(255, 48, 48, 60));
+            SolidColorBrush idleCore = new SolidColorBrush(Color.FromArgb(255, 110, 110, 125));
+
+            for (int i = 0; i < 9; i++)
+            {
+                if (_patternNodeBoxes[i] == null) continue;
+                bool active = _patternPoints.Contains(i);
+                _patternNodeBoxes[i].BorderBrush = active ? accent : idleBorder;
+                _patternNodeCores[i].Background = active ? accent : idleCore;
+            }
+
+            for (int i = 0; i + 1 < _patternPoints.Count; i++)
+            {
+                Point p1 = GetPatternNodeCenter(_patternPoints[i]);
+                Point p2 = GetPatternNodeCenter(_patternPoints[i + 1]);
+                PatternLinesCanvas.Children.Add(new Line
+                {
+                    X1 = p1.X,
+                    Y1 = p1.Y,
+                    X2 = p2.X,
+                    Y2 = p2.Y,
+                    Stroke = accent,
+                    StrokeThickness = 3
+                });
+            }
+
+            if (_isDrawingPattern && _patternPoints.Count > 0)
+            {
+                Point last = GetPatternNodeCenter(_patternPoints[_patternPoints.Count - 1]);
+                PatternLinesCanvas.Children.Add(new Line
+                {
+                    X1 = last.X,
+                    Y1 = last.Y,
+                    X2 = _patternCurrentPointer.X,
+                    Y2 = _patternCurrentPointer.Y,
+                    Stroke = _palette.AccentCoralBrush,
+                    StrokeThickness = 2
+                });
+            }
+        }
+
+        private int HitTestPatternNode(Point pt)
+        {
+            for (int i = 0; i < 9; i++)
+            {
+                Point c = GetPatternNodeCenter(i);
+                double dx = pt.X - c.X;
+                double dy = pt.Y - c.Y;
+                if (dx * dx + dy * dy <= 30.0 * 30.0)
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        private void AddPatternNodeWithMidpoint(int node)
+        {
+            if (node < 0 || _patternPoints.Contains(node)) return;
+            if (_patternPoints.Count > 0)
+            {
+                int prev = _patternPoints[_patternPoints.Count - 1];
+                int r1 = prev / 3, c1 = prev % 3;
+                int r2 = node / 3, c2 = node % 3;
+                if ((r1 + r2) % 2 == 0 && (c1 + c2) % 2 == 0)
+                {
+                    int mid = ((r1 + r2) / 2) * 3 + ((c1 + c2) / 2);
+                    if (!_patternPoints.Contains(mid))
+                    {
+                        _patternPoints.Add(mid);
+                    }
+                }
+            }
+            _patternPoints.Add(node);
+        }
+
+        private void Pattern_PointerPressed(object sender, PointerRoutedEventArgs e)
+        {
+            Point pt = e.GetCurrentPoint(PatternTouchGrid).Position;
+            _patternPoints.Clear();
+            _isDrawingPattern = true;
+            _patternCurrentPointer = pt;
+            AppLockErrorTxt.Text = "";
+            PatternTouchGrid.CapturePointer(e.Pointer);
+
+            int hit = HitTestPatternNode(pt);
+            if (hit >= 0) AddPatternNodeWithMidpoint(hit);
+            RenderPatternVisuals();
+        }
+
+        private void Pattern_PointerMoved(object sender, PointerRoutedEventArgs e)
+        {
+            if (!_isDrawingPattern) return;
+            Point pt = e.GetCurrentPoint(PatternTouchGrid).Position;
+            _patternCurrentPointer = pt;
+            int hit = HitTestPatternNode(pt);
+            if (hit >= 0) AddPatternNodeWithMidpoint(hit);
+            RenderPatternVisuals();
+        }
+
+        private async void Pattern_PointerReleased(object sender, PointerRoutedEventArgs e)
+        {
+            if (!_isDrawingPattern) return;
+            _isDrawingPattern = false;
+            try { PatternTouchGrid.ReleasePointerCapture(e.Pointer); } catch { }
+            RenderPatternVisuals();
+
+            if (_patternPoints.Count < 4)
+            {
+                _patternPoints.Clear();
+                RenderPatternVisuals();
+                AppLockErrorTxt.Text = "CONNECT AT LEAST 4 DOTS";
+                return;
+            }
+
+            string seq = string.Join("-", _patternPoints.Select(n => n.ToString()).ToArray());
+            await ProcessCompletedPatternAsync(seq);
+        }
+
+        private void Pattern_PointerCanceled(object sender, PointerRoutedEventArgs e)
+        {
+            _isDrawingPattern = false;
+            _patternPoints.Clear();
+            RenderPatternVisuals();
         }
 
         private void UpdateAppLockDrawerButton()
         {
-            bool enabled = _store.Data.Settings.AppLockEnabled && !string.IsNullOrEmpty(_store.Data.Settings.AppLockPinHash);
-            DrawerLockNowBtn.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+            DrawerLockNowBtn.Visibility = IsAppLockActive() ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void BuildAppLockSettingsButtons()
         {
             AppLockButtonsPanel.Children.Clear();
-            bool enabled = _store.Data.Settings.AppLockEnabled && !string.IsNullOrEmpty(_store.Data.Settings.AppLockPinHash);
-            if (!enabled)
+            bool hasPin = HasPinConfigured();
+            bool hasPat = HasPatternConfigured();
+            bool active = IsAppLockActive();
+
+            AppLockButtonsPanel.Children.Add(MakeMetroOptionTile(hasPin ? "CHANGE PIN" : "SET PIN", hasPin && active, () =>
             {
-                AppLockButtonsPanel.Children.Add(MakeMetroOptionTile("ENABLE PIN", false, () => OpenAppLock("SetNew")));
-            }
-            else
+                if (hasPin) OpenAppLock("VerifyChangePin", "PIN");
+                else OpenAppLock("SetNewPin", "PIN");
+            }));
+
+            AppLockButtonsPanel.Children.Add(MakeMetroOptionTile(hasPat ? "CHANGE PATTERN" : "SET PATTERN", hasPat && active, () =>
             {
-                AppLockButtonsPanel.Children.Add(MakeMetroOptionTile("CHANGE PIN", true, () => OpenAppLock("VerifyChange")));
-                AppLockButtonsPanel.Children.Add(MakeMetroOptionTile("DISABLE", false, () => OpenAppLock("VerifyDisable")));
-                AppLockButtonsPanel.Children.Add(MakeMetroOptionTile("LOCK NOW", false, () => OpenAppLock("Unlock")));
+                if (hasPat) OpenAppLock("VerifyChangePattern", "Pattern");
+                else OpenAppLock("SetNewPattern", "Pattern");
+            }));
+
+            if (active)
+            {
+                string verifyMethod = (hasPin && _store.Data.Settings.AppLockDefaultMethod == "PIN") || !hasPat ? "PIN" : "Pattern";
+                AppLockButtonsPanel.Children.Add(MakeMetroOptionTile("DISABLE", false, () => OpenAppLock("VerifyDisable", verifyMethod)));
+                AppLockButtonsPanel.Children.Add(MakeMetroOptionTile("LOCK NOW", false, () => OpenAppLock("Unlock", null)));
             }
+
+            AppLockTimingPanel.Children.Clear();
+            string curTiming = _store.Data.Settings.AppLockTiming ?? "Immediate";
+            string[] timingVals = new string[] { "Immediate", "1m", "5m", "LaunchOnly" };
+            string[] timingLbls = new string[] { "IMMEDIATE", "1 MIN", "5 MIN", "LAUNCH ONLY" };
+            for (int i = 0; i < timingVals.Length; i++)
+            {
+                string cap = timingVals[i];
+                AppLockTimingPanel.Children.Add(MakeMetroOptionTile(timingLbls[i], curTiming == cap, async () =>
+                {
+                    _store.Data.Settings.AppLockTiming = cap;
+                    _store.Data.Settings.LockOnResume = (cap != "LaunchOnly");
+                    await _store.SaveAsync();
+                    BuildAppLockSettingsButtons();
+                    ShowToast("Auto-lock: " + cap);
+                }));
+            }
+
             UpdateAppLockDrawerButton();
         }
 
-        private void OpenAppLock(string mode)
+        private void OpenAppLock(string mode, string forceMethod = null)
         {
             CommandDrawerPanel.Visibility = Visibility.Collapsed;
             _appLockMode = mode;
             _pinEntry = "";
-            if (mode != "ConfirmNew") _pinFirstEntry = "";
+            _patternPoints.Clear();
+            _isDrawingPattern = false;
+            if (mode != "ConfirmNewPin") _pinFirstEntry = "";
+            if (mode != "ConfirmNewPattern") _patternFirstEntry = "";
             AppLockErrorTxt.Text = "";
+
+            if (!string.IsNullOrEmpty(forceMethod))
+            {
+                _activeLockMethod = forceMethod;
+            }
+            else
+            {
+                string def = _store.Data.Settings.AppLockDefaultMethod ?? "PIN";
+                if (def == "Pattern" && HasPatternConfigured()) _activeLockMethod = "Pattern";
+                else if (HasPinConfigured()) _activeLockMethod = "PIN";
+                else if (HasPatternConfigured()) _activeLockMethod = "Pattern";
+                else _activeLockMethod = "PIN";
+            }
+
+            bool isPattern = _activeLockMethod == "Pattern";
+            PinPadPanel.Visibility = isPattern ? Visibility.Collapsed : Visibility.Visible;
+            PatternPadPanel.Visibility = isPattern ? Visibility.Visible : Visibility.Collapsed;
+
+            bool canSwitch = (mode == "Unlock" || mode == "VerifyDisable") && HasPinConfigured() && HasPatternConfigured();
+            AppLockSwitchMethodBtn.Visibility = canSwitch ? Visibility.Visible : Visibility.Collapsed;
+            AppLockSwitchMethodTxt.Text = isPattern ? "USE 4-DIGIT PIN" : "USE PATTERN";
 
             if (mode == "Unlock")
             {
-                AppLockTitleTxt.Text = "enter pin";
+                AppLockTitleTxt.Text = isPattern ? "draw pattern" : "enter pin";
                 AppLockCancelBtn.Visibility = Visibility.Collapsed;
             }
-            else if (mode == "SetNew")
+            else if (mode == "SetNewPin")
             {
                 AppLockTitleTxt.Text = "set 4-digit pin";
                 AppLockCancelBtn.Visibility = Visibility.Visible;
             }
-            else if (mode == "ConfirmNew")
+            else if (mode == "ConfirmNewPin")
             {
                 AppLockTitleTxt.Text = "confirm pin";
                 AppLockCancelBtn.Visibility = Visibility.Visible;
             }
-            else if (mode == "VerifyChange")
+            else if (mode == "SetNewPattern")
+            {
+                AppLockTitleTxt.Text = "draw new pattern";
+                AppLockCancelBtn.Visibility = Visibility.Visible;
+            }
+            else if (mode == "ConfirmNewPattern")
+            {
+                AppLockTitleTxt.Text = "confirm pattern";
+                AppLockCancelBtn.Visibility = Visibility.Visible;
+            }
+            else if (mode == "VerifyChangePin")
             {
                 AppLockTitleTxt.Text = "enter current pin";
                 AppLockCancelBtn.Visibility = Visibility.Visible;
             }
+            else if (mode == "VerifyChangePattern")
+            {
+                AppLockTitleTxt.Text = "draw current pattern";
+                AppLockCancelBtn.Visibility = Visibility.Visible;
+            }
             else if (mode == "VerifyDisable")
             {
-                AppLockTitleTxt.Text = "enter pin to disable";
+                AppLockTitleTxt.Text = isPattern ? "pattern to disable" : "pin to disable";
                 AppLockCancelBtn.Visibility = Visibility.Visible;
             }
 
             UpdatePinDotsUI();
+            RenderPatternVisuals();
             AppLockOverlay.Visibility = Visibility.Visible;
         }
 
@@ -2803,8 +3149,17 @@ namespace RedViewW10M
         {
             _pinEntry = "";
             _pinFirstEntry = "";
+            _patternPoints.Clear();
+            _patternFirstEntry = "";
+            _isDrawingPattern = false;
             AppLockErrorTxt.Text = "";
             AppLockOverlay.Visibility = Visibility.Collapsed;
+        }
+
+        private void AppLockSwitchMethod_Click(object sender, RoutedEventArgs e)
+        {
+            string nextMethod = _activeLockMethod == "Pattern" ? "PIN" : "Pattern";
+            OpenAppLock(_appLockMode, nextMethod);
         }
 
         private void UpdatePinDotsUI()
@@ -2861,16 +3216,16 @@ namespace RedViewW10M
 
         private void DrawerLockNow_Click(object sender, RoutedEventArgs e)
         {
-            if (_store.Data.Settings.AppLockEnabled && !string.IsNullOrEmpty(_store.Data.Settings.AppLockPinHash))
+            if (IsAppLockActive())
             {
-                OpenAppLock("Unlock");
+                OpenAppLock("Unlock", null);
             }
         }
 
         private async Task ProcessCompletedPinAsync()
         {
             string entered = _pinEntry;
-            string hash = HashPin(entered);
+            string hash = HashSecret(entered);
 
             if (_appLockMode == "Unlock")
             {
@@ -2887,23 +3242,24 @@ namespace RedViewW10M
                 return;
             }
 
-            if (_appLockMode == "SetNew")
+            if (_appLockMode == "SetNewPin")
             {
                 _pinFirstEntry = entered;
-                OpenAppLock("ConfirmNew");
+                OpenAppLock("ConfirmNewPin", "PIN");
                 return;
             }
 
-            if (_appLockMode == "ConfirmNew")
+            if (_appLockMode == "ConfirmNewPin")
             {
                 if (entered == _pinFirstEntry)
                 {
                     _store.Data.Settings.AppLockEnabled = true;
                     _store.Data.Settings.AppLockPinHash = hash;
+                    _store.Data.Settings.AppLockDefaultMethod = "PIN";
                     await _store.SaveAsync();
                     CloseAppLock();
                     BuildSettingsUI();
-                    ShowToast("App Lock PIN enabled");
+                    ShowToast("App Lock PIN saved");
                 }
                 else
                 {
@@ -2914,11 +3270,11 @@ namespace RedViewW10M
                 return;
             }
 
-            if (_appLockMode == "VerifyChange")
+            if (_appLockMode == "VerifyChangePin")
             {
                 if (hash == _store.Data.Settings.AppLockPinHash)
                 {
-                    OpenAppLock("SetNew");
+                    OpenAppLock("SetNewPin", "PIN");
                 }
                 else
                 {
@@ -2935,6 +3291,7 @@ namespace RedViewW10M
                 {
                     _store.Data.Settings.AppLockEnabled = false;
                     _store.Data.Settings.AppLockPinHash = "";
+                    _store.Data.Settings.AppLockPatternHash = "";
                     await _store.SaveAsync();
                     CloseAppLock();
                     BuildSettingsUI();
@@ -2945,6 +3302,89 @@ namespace RedViewW10M
                     _pinEntry = "";
                     UpdatePinDotsUI();
                     AppLockErrorTxt.Text = "INCORRECT PIN";
+                }
+            }
+        }
+
+        private async Task ProcessCompletedPatternAsync(string seq)
+        {
+            string hash = HashSecret("PAT:" + seq);
+
+            if (_appLockMode == "Unlock")
+            {
+                if (hash == _store.Data.Settings.AppLockPatternHash)
+                {
+                    CloseAppLock();
+                }
+                else
+                {
+                    _patternPoints.Clear();
+                    RenderPatternVisuals();
+                    AppLockErrorTxt.Text = "INCORRECT PATTERN — TRY AGAIN";
+                }
+                return;
+            }
+
+            if (_appLockMode == "SetNewPattern")
+            {
+                _patternFirstEntry = seq;
+                OpenAppLock("ConfirmNewPattern", "Pattern");
+                return;
+            }
+
+            if (_appLockMode == "ConfirmNewPattern")
+            {
+                if (seq == _patternFirstEntry)
+                {
+                    _store.Data.Settings.AppLockEnabled = true;
+                    _store.Data.Settings.AppLockPatternHash = hash;
+                    _store.Data.Settings.AppLockDefaultMethod = "Pattern";
+                    await _store.SaveAsync();
+                    CloseAppLock();
+                    BuildSettingsUI();
+                    ShowToast("App Lock Pattern saved");
+                }
+                else
+                {
+                    _patternPoints.Clear();
+                    RenderPatternVisuals();
+                    AppLockErrorTxt.Text = "PATTERNS DO NOT MATCH — TRY AGAIN";
+                }
+                return;
+            }
+
+            if (_appLockMode == "VerifyChangePattern")
+            {
+                if (hash == _store.Data.Settings.AppLockPatternHash)
+                {
+                    OpenAppLock("SetNewPattern", "Pattern");
+                }
+                else
+                {
+                    _patternPoints.Clear();
+                    RenderPatternVisuals();
+                    AppLockErrorTxt.Text = "INCORRECT CURRENT PATTERN";
+                }
+                return;
+            }
+
+            if (_appLockMode == "VerifyDisable")
+            {
+                if (hash == _store.Data.Settings.AppLockPatternHash)
+                {
+                    _store.Data.Settings.AppLockEnabled = false;
+                    _store.Data.Settings.AppLockPinHash = "";
+                    _store.Data.Settings.AppLockPatternHash = "";
+                    await _store.SaveAsync();
+                    CloseAppLock();
+                    BuildSettingsUI();
+                    ShowToast("App Lock disabled");
+                }
+                else
+                {
+                    _patternPoints.Clear();
+                    RenderPatternVisuals();
+                    AppLockErrorTxt.Text = "INCORRECT PATTERN";
                 }
             }
         }

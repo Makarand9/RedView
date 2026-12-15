@@ -208,7 +208,11 @@ namespace RedViewW10M.Models
         public int CacheLimitMb { get; set; }
         public bool AppLockEnabled { get; set; }
         public string AppLockPinHash { get; set; }
+        public string AppLockPatternHash { get; set; }
+        public string AppLockDefaultMethod { get; set; }
         public bool LockOnResume { get; set; }
+        public string AppLockTiming { get; set; }
+        public bool PrivacyShieldEnabled { get; set; }
 
         public AppSettings()
         {
@@ -225,7 +229,11 @@ namespace RedViewW10M.Models
             CacheLimitMb = 60;
             AppLockEnabled = false;
             AppLockPinHash = "";
+            AppLockPatternHash = "";
+            AppLockDefaultMethod = "PIN";
             LockOnResume = true;
+            AppLockTiming = "Immediate";
+            PrivacyShieldEnabled = true;
         }
 
         public JsonObject ToJson()
@@ -244,7 +252,11 @@ namespace RedViewW10M.Models
             obj.SetNamedValue("cacheLimitMb", JsonValue.CreateNumberValue(CacheLimitMb));
             obj.SetNamedValue("appLockEnabled", JsonValue.CreateBooleanValue(AppLockEnabled));
             obj.SetNamedValue("appLockPinHash", JsonValue.CreateStringValue(AppLockPinHash ?? ""));
+            obj.SetNamedValue("appLockPatternHash", JsonValue.CreateStringValue(AppLockPatternHash ?? ""));
+            obj.SetNamedValue("appLockDefaultMethod", JsonValue.CreateStringValue(AppLockDefaultMethod ?? "PIN"));
             obj.SetNamedValue("lockOnResume", JsonValue.CreateBooleanValue(LockOnResume));
+            obj.SetNamedValue("appLockTiming", JsonValue.CreateStringValue(AppLockTiming ?? "Immediate"));
+            obj.SetNamedValue("privacyShieldEnabled", JsonValue.CreateBooleanValue(PrivacyShieldEnabled));
             return obj;
         }
 
@@ -268,7 +280,11 @@ namespace RedViewW10M.Models
             if (s.CacheLimitMb < 20) s.CacheLimitMb = 20;
             s.AppLockEnabled = JsonUtil.GetBool(obj, "appLockEnabled", false);
             s.AppLockPinHash = JsonUtil.GetString(obj, "appLockPinHash", "");
+            s.AppLockPatternHash = JsonUtil.GetString(obj, "appLockPatternHash", "");
+            s.AppLockDefaultMethod = JsonUtil.GetString(obj, "appLockDefaultMethod", "PIN");
             s.LockOnResume = JsonUtil.GetBool(obj, "lockOnResume", true);
+            s.AppLockTiming = JsonUtil.GetString(obj, "appLockTiming", s.LockOnResume ? "Immediate" : "LaunchOnly");
+            s.PrivacyShieldEnabled = JsonUtil.GetBool(obj, "privacyShieldEnabled", true);
             return s;
         }
     }

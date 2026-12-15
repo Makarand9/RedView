@@ -361,9 +361,11 @@
                     <ToggleSwitch x:Name="StartMutedToggle" Header="Start videos muted" Toggled="SettingsToggle_Changed" Margin="0,0,0,6" />
                     <ToggleSwitch x:Name="RandomizeFavsToggle" Header="Randomize Saved Favorites order" Toggled="SettingsToggle_Changed" Margin="0,0,0,14" />
 
-                    <TextBlock Text="APP LOCK (4-DIGIT PIN)" FontSize="10" FontWeight="Bold" Foreground="#8C8C98" Margin="0,4,0,6" />
-                    <StackPanel x:Name="AppLockButtonsPanel" Orientation="Horizontal" Margin="0,0,0,6" />
-                    <ToggleSwitch x:Name="LockOnResumeToggle" Header="Lock automatically when app resumes" Toggled="SettingsToggle_Changed" Margin="0,0,0,14" />
+                    <TextBlock Text="APP LOCK (PIN &amp; PATTERN)" FontSize="10" FontWeight="Bold" Foreground="#8C8C98" Margin="0,4,0,6" />
+                    <StackPanel x:Name="AppLockButtonsPanel" Orientation="Horizontal" Margin="0,0,0,8" />
+                    <TextBlock Text="AUTO-LOCK TIMING" FontSize="9" FontWeight="Bold" Foreground="#7A7A86" Margin="0,2,0,5" />
+                    <StackPanel x:Name="AppLockTimingPanel" Orientation="Horizontal" Margin="0,0,0,8" />
+                    <ToggleSwitch x:Name="PrivacyShieldToggle" Header="Hide screen in App Switcher when switching apps" Toggled="SettingsToggle_Changed" Margin="0,0,0,14" />
 
                     <TextBlock Text="EXCLUDED TAGS" FontSize="10" FontWeight="Bold" Foreground="#8C8C98" Margin="0,4,0,6" />
                     <StackPanel x:Name="ExcludedTagsPanel" Margin="0,0,0,12" />
@@ -409,7 +411,7 @@
                         </Button>
                     </Grid>
 
-                    <TextBlock x:Name="SettingsStatusTxt" Text="RedView Metro for Windows 10 Mobile v0.0.6.1" FontSize="11" Foreground="#8C8C98" TextWrapping="Wrap" Margin="0,4,0,0" />
+                    <TextBlock x:Name="SettingsStatusTxt" Text="RedView Metro for Windows 10 Mobile v0.0.6.2" FontSize="11" Foreground="#8C8C98" TextWrapping="Wrap" Margin="0,4,0,0" />
                 </StackPanel>
             </ScrollViewer>
         </Grid>
@@ -766,6 +768,23 @@
             </Grid>
         </Grid>
 
+        <!-- APP SWITCHER PRIVACY SHIELD (HIDES SCREEN ON APP SWITCH / MULTITASKING) -->
+        <Grid x:Name="PrivacyShieldOverlay" Grid.RowSpan="3" Background="#FF000000" Visibility="Collapsed" IsHitTestVisible="True">
+            <Border Background="#F208080C" />
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,12">
+                    <StackPanel Width="18" Margin="0,0,12,0" VerticalAlignment="Center">
+                        <Border Height="3" Background="#8C0C1F" Margin="0,0,0,2" />
+                        <Border Height="3" Background="#D61A33" Margin="0,0,3,2" />
+                        <Border Height="3" Background="#F8697B" Margin="0,0,6,2" />
+                        <Border Height="3" Background="#FF8FA0" Margin="0,0,9,0" />
+                    </StackPanel>
+                    <TextBlock Text="REDVIEW" FontSize="16" FontWeight="Bold" CharacterSpacing="240" Foreground="#FFFFFF" VerticalAlignment="Center" />
+                </StackPanel>
+                <TextBlock Text="&#xE72E;" FontFamily="Segoe MDL2 Assets" FontSize="22" Foreground="#D61A33" HorizontalAlignment="Center" Margin="0,4,0,0" />
+            </StackPanel>
+        </Grid>
+
         <!-- PURE WINDOWS PHONE METRO PIN APP LOCK OVERLAY -->
         <Grid x:Name="AppLockOverlay" Grid.RowSpan="3" Background="#000000" Visibility="Collapsed">
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="280" Margin="16">
@@ -784,6 +803,8 @@
                 <TextBlock x:Name="AppLockTitleTxt" Text="enter pin" FontSize="28" FontWeight="Light" Foreground="#FFFFFF" HorizontalAlignment="Center" Margin="0,0,0,6" />
                 <TextBlock x:Name="AppLockErrorTxt" Text="" FontSize="11" Foreground="#F8697B" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MinHeight="18" Margin="0,0,0,16" />
 
+                <!-- PIN PAD CONTAINER -->
+                <StackPanel x:Name="PinPadPanel" Visibility="Visible">
                 <!-- 4 Sharp Metro PIN Indicators -->
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,24">
                     <Border x:Name="PinBox0" Width="40" Height="40" Background="#0A0A0E" BorderBrush="#363642" BorderThickness="2" Margin="6,0">
@@ -878,6 +899,30 @@
                         </Border>
                     </Button>
                 </Grid>
+
+                </StackPanel>
+
+                <!-- 3x3 METRO PATTERN PAD CONTAINER -->
+                <StackPanel x:Name="PatternPadPanel" Visibility="Collapsed" HorizontalAlignment="Center">
+                    <Border Background="#0A0A0E" BorderBrush="#24242E" BorderThickness="1" Width="240" Height="240">
+                        <Grid x:Name="PatternTouchGrid" Background="Transparent"
+                              PointerPressed="Pattern_PointerPressed"
+                              PointerMoved="Pattern_PointerMoved"
+                              PointerReleased="Pattern_PointerReleased"
+                              PointerCanceled="Pattern_PointerCanceled">
+                            <Canvas x:Name="PatternLinesCanvas" Width="240" Height="240" IsHitTestVisible="False" />
+                            <Canvas x:Name="PatternNodesCanvas" Width="240" Height="240" IsHitTestVisible="False" />
+                        </Grid>
+                    </Border>
+                    <TextBlock Text="DRAW PATTERN (MIN 4 DOTS)" FontSize="9" FontWeight="SemiBold" CharacterSpacing="100" Foreground="#7A7A86" HorizontalAlignment="Center" Margin="0,10,0,0" />
+                </StackPanel>
+
+                <!-- Switch Between PIN & Pattern (shown when both are configured) -->
+                <Button x:Name="AppLockSwitchMethodBtn" Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Center" Margin="0,14,0,0" Visibility="Collapsed" Click="AppLockSwitchMethod_Click">
+                    <Border BorderBrush="#D61A33" BorderThickness="1" Padding="18,7">
+                        <TextBlock x:Name="AppLockSwitchMethodTxt" Text="USE PATTERN" FontSize="10" FontWeight="Bold" CharacterSpacing="100" Foreground="#FFFFFF" />
+                    </Border>
+                </Button>
 
                 <Button x:Name="AppLockCancelBtn" Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Center" Margin="0,16,0,0" Visibility="Collapsed" Click="AppLockCancel_Click">
                     <Border BorderBrush="#363642" BorderThickness="1" Padding="24,8">
