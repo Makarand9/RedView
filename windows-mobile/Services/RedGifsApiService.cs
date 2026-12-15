@@ -19,12 +19,20 @@ namespace RedViewW10M.Services
         private const string SharedUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
         private const string CacheFolderName = "rv_video_cache";
 
+        private class InflightDownload
+        {
+            public Task<StorageFile> Task;
+            public CancellationTokenSource Cts;
+            public int Waiters;
+        }
+
         private readonly HttpClient _http;
+        private readonly HttpClient _httpMedia;
         private string _bearerToken = "";
         private DateTime _tokenFetchedAt = DateTime.MinValue;
         private readonly SemaphoreSlim _tokenLock = new SemaphoreSlim(1, 1);
         private readonly object _dlLock = new object();
-        private readonly Dictionary<string, Task<StorageFile>> _inflightDownloads = new Dictionary<string, Task<StorageFile>>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, InflightDownload> _inflightDownloads = new Dictionary<string, InflightDownload>(StringComparer.OrdinalIgnoreCase);
 
         public string ApiBaseUrl { get; set; }
         public int CacheLimitMb { get; set; }
@@ -43,6 +51,15 @@ namespace RedViewW10M.Services
             _http.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/json");
             _http.DefaultRequestHeaders.TryAddWithoutValidation("Referer", "https://www.redgifs.com/");
             _http.DefaultRequestHeaders.TryAddWithoutValidation("Origin", "https://www.redgifs.com");
+
+            HttpClientHandler mediaHandler = new HttpClientHandler();
+            mediaHandler.AutomaticDecompression = DecompressionMethods.None;
+            _httpMedia = new HttpClient(mediaHandler);
+            _httpMedia.Timeout = TimeSpan.FromSeconds(45);
+            _httpMedia.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", SharedUserAgent);
+            _httpMedia.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "*/*");
+            _httpMedia.DefaultRequestHeaders.TryAddWithoutValidation("Referer", "https://www.redgifs.com/");
+            _httpMedia.DefaultRequestHeaders.TryAddWithoutValidation("Origin", "https://www.redgifs.com");
         }
 
         private string BaseUrl
@@ -104,11 +121,18 @@ namespace RedViewW10M.Services
             }
         }
 
-        private async Task<JsonObject> GetJsonAsync(string relativePath)
+        private Task<JsonObject> GetJsonAsync(string relativePath)
+        {
+            return GetJsonAsync(relativePath, CancellationToken.None);
+        }
+
+        private async Task<JsonObject> GetJsonAsync(string relativePath, CancellationToken ct)
         {
             for (int attempt = 0; attempt < 2; attempt++)
             {
+                ct.ThrowIfCancellationRequested();
                 string token = await EnsureTokenAsync(attempt > 0);
+                ct.ThrowIfCancellationRequested();
                 string url = relativePath.StartsWith("http", StringComparison.OrdinalIgnoreCase)
                     ? relativePath
                     : BaseUrl + relativePath;
@@ -116,7 +140,7 @@ namespace RedViewW10M.Services
                 using (HttpRequestMessage req = new HttpRequestMessage(HttpMethod.Get, url))
                 {
                     req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-                    using (HttpResponseMessage resp = await _http.SendAsync(req))
+                    using (HttpResponseMessage resp = await _http.SendAsync(req, ct))
                     {
                         if (resp.StatusCode == HttpStatusCode.Unauthorized && attempt == 0)
                         {
@@ -154,48 +178,62 @@ namespace RedViewW10M.Services
         private static int ClampPage(int page) { return page < 1 ? 1 : (page > 100 ? 100 : page); }
         private static int ClampCount(int count) { return count < 1 ? 1 : (count > 100 ? 100 : count); }
 
-        public async Task<List<GifItem>> GetGlobalFeedAsync(string order, int page, int count = 30)
+        public async Task<List<GifItem>> GetGlobalFeedAsync(string order, int page, int count = 30, CancellationToken ct = default(CancellationToken))
         {
             int p = ClampPage(page);
             int c = ClampCount(count);
             string ord = MapOrder(order);
             try
             {
-                string path = "/gifs/search?order=" + Uri.EscapeDataString(ord) + "&count=" + c + "&page=" + p;
-                JsonObject root = await GetJsonAsync(path);
+                string path = "/gifs/search?order=" + Uri.EscapeDataString(ord) + "&type=g&count=" + c + "&page=" + p;
+                JsonObject root = await GetJsonAsync(path, ct);
                 return ParseGifList(root);
             }
+            catch (OperationCanceledException) { throw; }
             catch (Exception ex)
             {
                 if (ord != "trending" && ex.Message.IndexOf("400", StringComparison.Ordinal) >= 0)
                 {
-                    JsonObject root = await GetJsonAsync("/gifs/search?order=trending&count=" + c + "&page=" + p);
+                    JsonObject root = await GetJsonAsync("/gifs/search?order=trending&type=g&count=" + c + "&page=" + p, ct);
                     return ParseGifList(root);
                 }
                 throw;
             }
         }
 
-        public async Task<List<GifItem>> SearchGifsAsync(string query, string order, int page, int count = 30)
+        public async Task<List<GifItem>> SearchGifsAsync(string query, string order, int page, int count = 30, CancellationToken ct = default(CancellationToken))
         {
-            if (string.IsNullOrWhiteSpace(query)) return await GetGlobalFeedAsync(order, page, count);
+            string clean = (query ?? "").Trim();
+            while (clean.StartsWith("#")) clean = clean.Substring(1).Trim();
+            if (string.IsNullOrWhiteSpace(clean)) return await GetGlobalFeedAsync(order, page, count, ct);
+
             int p = ClampPage(page);
             int c = ClampCount(count);
             string ord = MapOrder(order);
+            string encoded = Uri.EscapeDataString(clean.ToLowerInvariant());
+
             try
             {
-                string path = "/gifs/search?search_text=" + Uri.EscapeDataString(query.Trim()) +
-                              "&order=" + Uri.EscapeDataString(ord) + "&count=" + c + "&page=" + p;
-                JsonObject root = await GetJsonAsync(path);
-                return ParseGifList(root);
+                string path = "/gifs/search?search_text=" + encoded +
+                              "&order=" + Uri.EscapeDataString(ord) + "&type=g&count=" + c + "&page=" + p;
+                JsonObject root = await GetJsonAsync(path, ct);
+                List<GifItem> items = ParseGifList(root);
+                if (items.Count > 0 || clean.IndexOf(' ') < 0) return items;
+
+                // Secondary canonical tag fallback for multi-word queries (e.g. "red dress" -> "red-dress")
+                string hyphenated = Uri.EscapeDataString(clean.ToLowerInvariant().Replace(' ', '-'));
+                JsonObject root2 = await GetJsonAsync("/gifs/search?search_text=" + hyphenated +
+                    "&order=" + Uri.EscapeDataString(ord) + "&type=g&count=" + c + "&page=" + p, ct);
+                return ParseGifList(root2);
             }
+            catch (OperationCanceledException) { throw; }
             catch (Exception ex)
             {
                 if (ord != "trending" && ex.Message.IndexOf("400", StringComparison.Ordinal) >= 0)
                 {
-                    string path = "/gifs/search?search_text=" + Uri.EscapeDataString(query.Trim()) +
-                                  "&order=trending&count=" + c + "&page=" + p;
-                    JsonObject root = await GetJsonAsync(path);
+                    string path = "/gifs/search?search_text=" + encoded +
+                                  "&order=trending&type=g&count=" + c + "&page=" + p;
+                    JsonObject root = await GetJsonAsync(path, ct);
                     return ParseGifList(root);
                 }
                 throw;
@@ -507,59 +545,98 @@ namespace RedViewW10M.Services
             }
         }
 
-        public async Task<StorageFile> DownloadVideoToCacheAsync(GifItem item, string qualityPref, CancellationToken ct)
+        public Task<StorageFile> DownloadVideoToCacheAsync(GifItem item, string qualityPref, CancellationToken ct)
+        {
+            return DownloadVideoToCacheAsync(item, qualityPref, ct, null);
+        }
+
+        public async Task<StorageFile> DownloadVideoToCacheAsync(GifItem item, string qualityPref, CancellationToken ct, Action<int> onProgress)
         {
             if (item == null || string.IsNullOrEmpty(item.Id)) return null;
+            ct.ThrowIfCancellationRequested();
 
             string safeId = GetCacheFileName(item.Id, qualityPref);
 
-            Task<StorageFile> sharedTask = null;
+            InflightDownload entry = null;
             bool isOwner = false;
             lock (_dlLock)
             {
-                if (!_inflightDownloads.TryGetValue(safeId, out sharedTask))
+                if (!_inflightDownloads.TryGetValue(safeId, out entry) || entry.Cts.IsCancellationRequested)
                 {
-                    // Start a single deduplicated atomic download task that completes cleanly even if one caller scrolls away
-                    sharedTask = DownloadVideoInternalAsync(item, qualityPref, safeId);
-                    _inflightDownloads[safeId] = sharedTask;
+                    CancellationTokenSource dlCts = new CancellationTokenSource();
+                    entry = new InflightDownload
+                    {
+                        Cts = dlCts,
+                        Waiters = 1,
+                        Task = DownloadVideoInternalAsync(item, qualityPref, safeId, dlCts.Token, onProgress)
+                    };
+                    _inflightDownloads[safeId] = entry;
                     isOwner = true;
+                }
+                else
+                {
+                    entry.Waiters++;
                 }
             }
 
             if (isOwner)
             {
-                var cleanup = sharedTask.ContinueWith(t =>
+                InflightDownload ownedEntry = entry;
+                var cleanup = ownedEntry.Task.ContinueWith(t =>
                 {
                     lock (_dlLock)
                     {
-                        Task<StorageFile> current;
-                        if (_inflightDownloads.TryGetValue(safeId, out current) && ReferenceEquals(current, sharedTask))
+                        InflightDownload current;
+                        if (_inflightDownloads.TryGetValue(safeId, out current) && ReferenceEquals(current, ownedEntry))
                         {
                             _inflightDownloads.Remove(safeId);
                         }
                     }
+                    try { ownedEntry.Cts.Dispose(); } catch { }
                 });
             }
 
-            if (!ct.CanBeCanceled)
+            try
             {
-                return await sharedTask;
-            }
-
-            TaskCompletionSource<bool> cancelTcs = new TaskCompletionSource<bool>();
-            using (ct.Register(() => cancelTcs.TrySetResult(true)))
-            {
-                Task completed = await Task.WhenAny(sharedTask, cancelTcs.Task);
-                if (completed != sharedTask)
+                if (!ct.CanBeCanceled)
                 {
-                    ct.ThrowIfCancellationRequested();
+                    return await entry.Task;
                 }
-                return await sharedTask;
+
+                TaskCompletionSource<bool> cancelTcs = new TaskCompletionSource<bool>();
+                using (ct.Register(() => cancelTcs.TrySetResult(true)))
+                {
+                    Task completed = await Task.WhenAny(entry.Task, cancelTcs.Task);
+                    if (completed != entry.Task)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                    }
+                    return await entry.Task;
+                }
+            }
+            finally
+            {
+                // If caller cancelled or left and no other caller needs this file, abort the wire transfer immediately
+                // so Windows 10 Mobile's 2-connection pool is freed instantly for the active clip!
+                lock (_dlLock)
+                {
+                    entry.Waiters--;
+                    if (entry.Waiters <= 0 && !entry.Task.IsCompleted)
+                    {
+                        try { entry.Cts.Cancel(); } catch { }
+                        InflightDownload current;
+                        if (_inflightDownloads.TryGetValue(safeId, out current) && ReferenceEquals(current, entry))
+                        {
+                            _inflightDownloads.Remove(safeId);
+                        }
+                    }
+                }
             }
         }
 
-        private async Task<StorageFile> DownloadVideoInternalAsync(GifItem item, string qualityPref, string safeId)
+        private async Task<StorageFile> DownloadVideoInternalAsync(GifItem item, string qualityPref, string safeId, CancellationToken ct, Action<int> onProgress)
         {
+            ct.ThrowIfCancellationRequested();
             StorageFolder cacheFolder = await ApplicationData.Current.TemporaryFolder.CreateFolderAsync(
                 CacheFolderName, CreationCollisionOption.OpenIfExists);
 
@@ -569,6 +646,7 @@ namespace RedViewW10M.Services
                 StorageFile cached = (StorageFile)existing;
                 if (await IsValidMp4FileAsync(cached))
                 {
+                    if (onProgress != null) onProgress(100);
                     return cached;
                 }
                 try { await cached.DeleteAsync(); } catch { }
@@ -589,6 +667,7 @@ namespace RedViewW10M.Services
 
             for (int attempt = 0; attempt < 2; attempt++)
             {
+                ct.ThrowIfCancellationRequested();
                 string partName = safeId + "." + Guid.NewGuid().ToString("N").Substring(0, 8) + ".part";
                 StorageFile partFile = null;
                 try
@@ -599,7 +678,7 @@ namespace RedViewW10M.Services
                         req.Headers.Accept.ParseAdd("*/*");
                         req.Headers.TryAddWithoutValidation("Referer", "https://www.redgifs.com/");
 
-                        using (HttpResponseMessage resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead))
+                        using (HttpResponseMessage resp = await _httpMedia.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct))
                         {
                             if ((resp.StatusCode == HttpStatusCode.Forbidden || resp.StatusCode == HttpStatusCode.Gone || resp.StatusCode == HttpStatusCode.Unauthorized) && attempt == 0)
                             {
@@ -637,15 +716,27 @@ namespace RedViewW10M.Services
                             long? expectedLen = resp.Content.Headers.ContentLength;
                             partFile = await cacheFolder.CreateFileAsync(partName, CreationCollisionOption.ReplaceExisting);
                             long totalWritten = 0;
+                            int lastReportedPct = -1;
                             using (Stream netStream = await resp.Content.ReadAsStreamAsync())
                             using (Stream fileStream = await partFile.OpenStreamForWriteAsync())
                             {
-                                byte[] buffer = new byte[32768];
+                                byte[] buffer = new byte[131072]; // 128 KB high-throughput buffer
                                 int bytesRead;
-                                while ((bytesRead = await netStream.ReadAsync(buffer, 0, buffer.Length)) > 0)
+                                while ((bytesRead = await netStream.ReadAsync(buffer, 0, buffer.Length, ct)) > 0)
                                 {
-                                    await fileStream.WriteAsync(buffer, 0, bytesRead);
+                                    ct.ThrowIfCancellationRequested();
+                                    await fileStream.WriteAsync(buffer, 0, bytesRead, ct);
                                     totalWritten += bytesRead;
+                                    if (onProgress != null && expectedLen.HasValue && expectedLen.Value > 0)
+                                    {
+                                        int pct = (int)((totalWritten * 100L) / expectedLen.Value);
+                                        if (pct > 100) pct = 100;
+                                        if (pct >= lastReportedPct + 8 || pct == 100)
+                                        {
+                                            lastReportedPct = pct;
+                                            onProgress(pct);
+                                        }
+                                    }
                                 }
                                 await fileStream.FlushAsync();
                             }
@@ -674,6 +765,14 @@ namespace RedViewW10M.Services
                             return finalFile;
                         }
                     }
+                }
+                catch (OperationCanceledException)
+                {
+                    if (partFile != null)
+                    {
+                        try { await partFile.DeleteAsync(); } catch { }
+                    }
+                    throw;
                 }
                 catch
                 {
@@ -818,9 +917,9 @@ namespace RedViewW10M.Services
         {
             if (string.IsNullOrWhiteSpace(order)) return "trending";
             string lower = order.Trim().ToLowerInvariant();
-            if (lower == "best") return "top";
+            if (lower == "top") return "best";
             if (lower == "new") return "latest";
-            if (lower == "trending" || lower == "latest" || lower == "top" || lower == "top7" || lower == "top28")
+            if (lower == "trending" || lower == "best" || lower == "latest" || lower == "top7" || lower == "top28")
                 return lower;
             return "trending";
         }
