@@ -206,6 +206,9 @@ namespace RedViewW10M.Models
         public string SortOrder { get; set; }
         public string ApiBaseUrl { get; set; }
         public int CacheLimitMb { get; set; }
+        public bool AppLockEnabled { get; set; }
+        public string AppLockPinHash { get; set; }
+        public bool LockOnResume { get; set; }
 
         public AppSettings()
         {
@@ -220,6 +223,9 @@ namespace RedViewW10M.Models
             SortOrder = "trending";
             ApiBaseUrl = "https://api.redgifs.com/v2";
             CacheLimitMb = 60;
+            AppLockEnabled = false;
+            AppLockPinHash = "";
+            LockOnResume = true;
         }
 
         public JsonObject ToJson()
@@ -236,6 +242,9 @@ namespace RedViewW10M.Models
             obj.SetNamedValue("sortOrder", JsonValue.CreateStringValue(SortOrder ?? "trending"));
             obj.SetNamedValue("apiBaseUrl", JsonValue.CreateStringValue(ApiBaseUrl ?? "https://api.redgifs.com/v2"));
             obj.SetNamedValue("cacheLimitMb", JsonValue.CreateNumberValue(CacheLimitMb));
+            obj.SetNamedValue("appLockEnabled", JsonValue.CreateBooleanValue(AppLockEnabled));
+            obj.SetNamedValue("appLockPinHash", JsonValue.CreateStringValue(AppLockPinHash ?? ""));
+            obj.SetNamedValue("lockOnResume", JsonValue.CreateBooleanValue(LockOnResume));
             return obj;
         }
 
@@ -257,6 +266,9 @@ namespace RedViewW10M.Models
             if (string.IsNullOrWhiteSpace(s.ApiBaseUrl)) s.ApiBaseUrl = "https://api.redgifs.com/v2";
             s.CacheLimitMb = (int)JsonUtil.GetDouble(obj, "cacheLimitMb", 60);
             if (s.CacheLimitMb < 20) s.CacheLimitMb = 20;
+            s.AppLockEnabled = JsonUtil.GetBool(obj, "appLockEnabled", false);
+            s.AppLockPinHash = JsonUtil.GetString(obj, "appLockPinHash", "");
+            s.LockOnResume = JsonUtil.GetBool(obj, "lockOnResume", true);
             return s;
         }
     }

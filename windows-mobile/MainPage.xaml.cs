@@ -6,6 +6,8 @@ using System.Threading.Tasks;
 using RedViewW10M.Models;
 using RedViewW10M.Services;
 using Windows.ApplicationModel.DataTransfer;
+using Windows.Security.Cryptography;
+using Windows.Security.Cryptography.Core;
 using Windows.Storage;
 using Windows.Storage.Streams;
 using Windows.System;
@@ -52,6 +54,11 @@ namespace RedViewW10M
         private bool _suppressToggleEvents = false;
         private readonly DisplayRequest _displayRequest = new DisplayRequest();
         private bool _displayRequestActive = false;
+
+        // Metro App Lock state
+        private string _appLockMode = "Unlock"; // Unlock, SetNew, ConfirmNew, VerifyChange, VerifyDisable
+        private string _pinEntry = "";
+        private string _pinFirstEntry = "";
 
         // Player state
         private List<GifItem> _playerItems = new List<GifItem>();
@@ -130,6 +137,11 @@ namespace RedViewW10M
             UpdateTopControlsUI();
             UpdateQuickFilterUI();
             BuildSettingsUI();
+            UpdateAppLockDrawerButton();
+            if (_store.Data.Settings.AppLockEnabled && !string.IsNullOrEmpty(_store.Data.Settings.AppLockPinHash))
+            {
+                OpenAppLock("Unlock");
+            }
             await SwitchPivotAsync(_activePivot, true);
         }
 
@@ -163,11 +175,23 @@ namespace RedViewW10M
         private void App_Suspending(object sender, Windows.ApplicationModel.SuspendingEventArgs e)
         {
             ReleaseDisplayKeepAlive();
+            if (_isInitialized && _store.Data.Settings.AppLockEnabled && _store.Data.Settings.LockOnResume && !string.IsNullOrEmpty(_store.Data.Settings.AppLockPinHash))
+            {
+                try { if (_isPlayerOpen) { PlayerMedia.Pause(); _isPaused = true; } } catch { }
+                OpenAppLock("Unlock");
+            }
         }
 
         private void App_Resuming(object sender, object e)
         {
             AcquireDisplayKeepAlive();
+            if (_isInitialized && _store.Data.Settings.AppLockEnabled && _store.Data.Settings.LockOnResume && !string.IsNullOrEmpty(_store.Data.Settings.AppLockPinHash))
+            {
+                if (AppLockOverlay.Visibility != Visibility.Visible)
+                {
+                    OpenAppLock("Unlock");
+                }
+            }
         }
 
         private void MainPage_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -185,6 +209,15 @@ namespace RedViewW10M
 
         private void OnBackRequested(object sender, BackRequestedEventArgs e)
         {
+            if (AppLockOverlay.Visibility == Visibility.Visible)
+            {
+                if (_appLockMode != "Unlock")
+                {
+                    CloseAppLock();
+                }
+                e.Handled = true;
+                return;
+            }
             if (CommandDrawerPanel.Visibility == Visibility.Visible)
             {
                 CommandDrawerPanel.Visibility = Visibility.Collapsed;
@@ -257,6 +290,11 @@ namespace RedViewW10M
             CreatorsProgressRing.Foreground = _palette.AccentBrush;
             PlayerProgressRing.Foreground = _palette.AccentBrush;
             ToastBorder.Background = _palette.AccentBrush;
+            AppLockOverlay.Background = _palette.BackgroundBrush;
+            PinDot0.Background = _palette.AccentBrush;
+            PinDot1.Background = _palette.AccentBrush;
+            PinDot2.Background = _palette.AccentBrush;
+            PinDot3.Background = _palette.AccentBrush;
 
             UpdatePivotHighlights();
             UpdateBottomNavHighlights();
@@ -2443,6 +2481,8 @@ namespace RedViewW10M
             AutoScrollToggle.IsOn = s.AutoScroll;
             StartMutedToggle.IsOn = s.StartMuted;
             RandomizeFavsToggle.IsOn = s.RandomizeFavorites;
+            LockOnResumeToggle.IsOn = s.LockOnResume;
+            LockOnResumeToggle.IsEnabled = s.AppLockEnabled;
             ApiUrlBox.Text = s.ApiBaseUrl;
             RefreshCacheSizeLabelAsync();
             _suppressToggleEvents = false;
@@ -2464,6 +2504,8 @@ namespace RedViewW10M
             }
             ThemeButtonsPanel.Children.Add(row1);
             ThemeButtonsPanel.Children.Add(row2);
+
+            BuildAppLockSettingsButtons();
 
             DefaultFeedPanel.Children.Clear();
             string[] feeds = new string[] { "Global", "Subscriptions", "Favorites" };
@@ -2629,6 +2671,7 @@ namespace RedViewW10M
             _store.Data.Settings.AutoScroll = AutoScrollToggle.IsOn;
             _store.Data.Settings.StartMuted = StartMutedToggle.IsOn;
             _store.Data.Settings.RandomizeFavorites = RandomizeFavsToggle.IsOn;
+            _store.Data.Settings.LockOnResume = LockOnResumeToggle.IsOn;
             _isMuted = StartMutedToggle.IsOn;
             await _store.SaveAsync();
             UpdateTopControlsUI();
@@ -2677,6 +2720,233 @@ namespace RedViewW10M
             await _store.SaveAsync();
             SettingsStatusTxt.Text = "API URL saved: " + url;
             ShowToast("API URL updated");
+        }
+
+        // ==================== METRO PIN APP LOCK ====================
+        private static string HashPin(string pin)
+        {
+            try
+            {
+                HashAlgorithmProvider alg = HashAlgorithmProvider.OpenAlgorithm(HashAlgorithmNames.Sha256);
+                IBuffer buf = CryptographicBuffer.ConvertStringToBinary("RedViewW10M::" + (pin ?? ""), BinaryStringEncoding.Utf8);
+                IBuffer hashed = alg.HashData(buf);
+                return CryptographicBuffer.EncodeToHexString(hashed);
+            }
+            catch
+            {
+                return pin ?? "";
+            }
+        }
+
+        private void UpdateAppLockDrawerButton()
+        {
+            bool enabled = _store.Data.Settings.AppLockEnabled && !string.IsNullOrEmpty(_store.Data.Settings.AppLockPinHash);
+            DrawerLockNowBtn.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void BuildAppLockSettingsButtons()
+        {
+            AppLockButtonsPanel.Children.Clear();
+            bool enabled = _store.Data.Settings.AppLockEnabled && !string.IsNullOrEmpty(_store.Data.Settings.AppLockPinHash);
+            if (!enabled)
+            {
+                AppLockButtonsPanel.Children.Add(MakeMetroOptionTile("ENABLE PIN", false, () => OpenAppLock("SetNew")));
+            }
+            else
+            {
+                AppLockButtonsPanel.Children.Add(MakeMetroOptionTile("CHANGE PIN", true, () => OpenAppLock("VerifyChange")));
+                AppLockButtonsPanel.Children.Add(MakeMetroOptionTile("DISABLE", false, () => OpenAppLock("VerifyDisable")));
+                AppLockButtonsPanel.Children.Add(MakeMetroOptionTile("LOCK NOW", false, () => OpenAppLock("Unlock")));
+            }
+            UpdateAppLockDrawerButton();
+        }
+
+        private void OpenAppLock(string mode)
+        {
+            CommandDrawerPanel.Visibility = Visibility.Collapsed;
+            _appLockMode = mode;
+            _pinEntry = "";
+            if (mode != "ConfirmNew") _pinFirstEntry = "";
+            AppLockErrorTxt.Text = "";
+
+            if (mode == "Unlock")
+            {
+                AppLockTitleTxt.Text = "enter pin";
+                AppLockCancelBtn.Visibility = Visibility.Collapsed;
+            }
+            else if (mode == "SetNew")
+            {
+                AppLockTitleTxt.Text = "set 4-digit pin";
+                AppLockCancelBtn.Visibility = Visibility.Visible;
+            }
+            else if (mode == "ConfirmNew")
+            {
+                AppLockTitleTxt.Text = "confirm pin";
+                AppLockCancelBtn.Visibility = Visibility.Visible;
+            }
+            else if (mode == "VerifyChange")
+            {
+                AppLockTitleTxt.Text = "enter current pin";
+                AppLockCancelBtn.Visibility = Visibility.Visible;
+            }
+            else if (mode == "VerifyDisable")
+            {
+                AppLockTitleTxt.Text = "enter pin to disable";
+                AppLockCancelBtn.Visibility = Visibility.Visible;
+            }
+
+            UpdatePinDotsUI();
+            AppLockOverlay.Visibility = Visibility.Visible;
+        }
+
+        private void CloseAppLock()
+        {
+            _pinEntry = "";
+            _pinFirstEntry = "";
+            AppLockErrorTxt.Text = "";
+            AppLockOverlay.Visibility = Visibility.Collapsed;
+        }
+
+        private void UpdatePinDotsUI()
+        {
+            Border[] dots = new Border[] { PinDot0, PinDot1, PinDot2, PinDot3 };
+            Border[] boxes = new Border[] { PinBox0, PinBox1, PinBox2, PinBox3 };
+            for (int i = 0; i < 4; i++)
+            {
+                bool filled = i < _pinEntry.Length;
+                dots[i].Visibility = filled ? Visibility.Visible : Visibility.Collapsed;
+                boxes[i].BorderBrush = filled ? _palette.AccentBrush : _palette.BorderBrush;
+            }
+        }
+
+        private async void PinDigit_Click(object sender, RoutedEventArgs e)
+        {
+            Button btn = sender as Button;
+            string digit = btn != null && btn.Tag != null ? btn.Tag.ToString() : "";
+            if (string.IsNullOrEmpty(digit) || _pinEntry.Length >= 4) return;
+
+            _pinEntry += digit;
+            AppLockErrorTxt.Text = "";
+            UpdatePinDotsUI();
+
+            if (_pinEntry.Length == 4)
+            {
+                await ProcessCompletedPinAsync();
+            }
+        }
+
+        private void PinBackspace_Click(object sender, RoutedEventArgs e)
+        {
+            if (_pinEntry.Length > 0)
+            {
+                _pinEntry = _pinEntry.Substring(0, _pinEntry.Length - 1);
+                UpdatePinDotsUI();
+            }
+        }
+
+        private void PinClear_Click(object sender, RoutedEventArgs e)
+        {
+            _pinEntry = "";
+            AppLockErrorTxt.Text = "";
+            UpdatePinDotsUI();
+        }
+
+        private void AppLockCancel_Click(object sender, RoutedEventArgs e)
+        {
+            if (_appLockMode != "Unlock")
+            {
+                CloseAppLock();
+            }
+        }
+
+        private void DrawerLockNow_Click(object sender, RoutedEventArgs e)
+        {
+            if (_store.Data.Settings.AppLockEnabled && !string.IsNullOrEmpty(_store.Data.Settings.AppLockPinHash))
+            {
+                OpenAppLock("Unlock");
+            }
+        }
+
+        private async Task ProcessCompletedPinAsync()
+        {
+            string entered = _pinEntry;
+            string hash = HashPin(entered);
+
+            if (_appLockMode == "Unlock")
+            {
+                if (hash == _store.Data.Settings.AppLockPinHash)
+                {
+                    CloseAppLock();
+                }
+                else
+                {
+                    _pinEntry = "";
+                    UpdatePinDotsUI();
+                    AppLockErrorTxt.Text = "INCORRECT PIN — TRY AGAIN";
+                }
+                return;
+            }
+
+            if (_appLockMode == "SetNew")
+            {
+                _pinFirstEntry = entered;
+                OpenAppLock("ConfirmNew");
+                return;
+            }
+
+            if (_appLockMode == "ConfirmNew")
+            {
+                if (entered == _pinFirstEntry)
+                {
+                    _store.Data.Settings.AppLockEnabled = true;
+                    _store.Data.Settings.AppLockPinHash = hash;
+                    await _store.SaveAsync();
+                    CloseAppLock();
+                    BuildSettingsUI();
+                    ShowToast("App Lock PIN enabled");
+                }
+                else
+                {
+                    _pinEntry = "";
+                    UpdatePinDotsUI();
+                    AppLockErrorTxt.Text = "PINS DO NOT MATCH — TRY AGAIN";
+                }
+                return;
+            }
+
+            if (_appLockMode == "VerifyChange")
+            {
+                if (hash == _store.Data.Settings.AppLockPinHash)
+                {
+                    OpenAppLock("SetNew");
+                }
+                else
+                {
+                    _pinEntry = "";
+                    UpdatePinDotsUI();
+                    AppLockErrorTxt.Text = "INCORRECT CURRENT PIN";
+                }
+                return;
+            }
+
+            if (_appLockMode == "VerifyDisable")
+            {
+                if (hash == _store.Data.Settings.AppLockPinHash)
+                {
+                    _store.Data.Settings.AppLockEnabled = false;
+                    _store.Data.Settings.AppLockPinHash = "";
+                    await _store.SaveAsync();
+                    CloseAppLock();
+                    BuildSettingsUI();
+                    ShowToast("App Lock disabled");
+                }
+                else
+                {
+                    _pinEntry = "";
+                    UpdatePinDotsUI();
+                    AppLockErrorTxt.Text = "INCORRECT PIN";
+                }
+            }
         }
     }
 }
