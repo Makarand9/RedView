@@ -23,6 +23,8 @@ namespace RedViewW10M.Models
         public string PosterUrl { get; set; }
         public string ThumbnailUrl { get; set; }
         public string AvatarUrl { get; set; }
+        public bool IsImage { get; set; }
+        public string GalleryId { get; set; }
 
         public GifItem()
         {
@@ -37,6 +39,8 @@ namespace RedViewW10M.Models
             PosterUrl = "";
             ThumbnailUrl = "";
             AvatarUrl = "";
+            IsImage = false;
+            GalleryId = "";
         }
 
         public string WebUrl
@@ -117,6 +121,8 @@ namespace RedViewW10M.Models
             obj.SetNamedValue("posterUrl", JsonValue.CreateStringValue(PosterUrl ?? ""));
             obj.SetNamedValue("thumbnailUrl", JsonValue.CreateStringValue(ThumbnailUrl ?? ""));
             obj.SetNamedValue("avatarUrl", JsonValue.CreateStringValue(AvatarUrl ?? ""));
+            obj.SetNamedValue("isImage", JsonValue.CreateBooleanValue(IsImage));
+            obj.SetNamedValue("galleryId", JsonValue.CreateStringValue(GalleryId ?? ""));
 
             JsonArray tagsArr = new JsonArray();
             if (Tags != null)
@@ -151,6 +157,8 @@ namespace RedViewW10M.Models
             g.PosterUrl = JsonUtil.GetString(obj, "posterUrl");
             g.ThumbnailUrl = JsonUtil.GetString(obj, "thumbnailUrl");
             g.AvatarUrl = JsonUtil.GetString(obj, "avatarUrl");
+            g.IsImage = JsonUtil.GetBool(obj, "isImage", false);
+            g.GalleryId = JsonUtil.GetString(obj, "galleryId");
 
             if (obj.ContainsKey("tags") && obj["tags"].ValueType == JsonValueType.Array)
             {
@@ -369,4 +377,22 @@ namespace RedViewW10M.Models
             return null;
         }
     }
+
+    public class CollectionItem
+    {
+        public string FolderId { get; set; }
+        public string FolderName { get; set; }
+        public long GifsCount { get; set; }
+        public string ThumbnailUrl { get; set; }
+        public string UserName { get; set; }
+
+        public CollectionItem()
+        {
+            FolderId = "";
+            FolderName = "";
+            ThumbnailUrl = "";
+            UserName = "";
+        }
+    }
+
 }

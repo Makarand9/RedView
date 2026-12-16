@@ -15,15 +15,23 @@
         <!-- PURE METRO TOP CHROME: ZUNE TRACKED TITLE + BLEEDING OVERSIZED PIVOT + TYPOGRAPHIC FILTER BAR -->
         <Border x:Name="TopBarBorder" Grid.Row="0" Background="#000000" BorderBrush="#1A1A20" BorderThickness="0,0,0,1">
             <StackPanel>
-                <!-- Classic Windows Phone Uppercase Tracked App Title Row -->
-                <Grid x:Name="BrandBarGrid" Margin="12,8,12,0">
+                <!-- Website-Parity Top Bar with Metro Layer: Hamburger Menu + Zune Brand + Quick Search + Count -->
+                <Grid x:Name="BrandBarGrid" Margin="8,6,10,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
+                    <!-- Left Hamburger Menu Button -->
+                    <Button x:Name="HamburgerMenuBtn" Grid.Column="0" Background="Transparent" BorderThickness="0" Padding="6,4" Margin="0,0,6,0" Click="HamburgerMenu_Click">
+                        <TextBlock Text="&#xE700;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="#FFFFFF" VerticalAlignment="Center" />
+                    </Button>
+
                     <!-- Zune Split Play 4-Hue Micro Emblem + Uppercase Tracked Wordmark -->
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                         <StackPanel x:Name="BrandMarkBorder" Width="12" Margin="0,0,8,0" VerticalAlignment="Center">
                             <Border Height="2" Background="#8C0C1F" Margin="0,0,0,1" />
                             <Border Height="2" Background="#D61A33" Margin="0,0,2,1" />
@@ -36,7 +44,17 @@
                         </StackPanel>
                     </StackPanel>
 
-                    <TextBlock x:Name="FeedCountTxt" Grid.Column="1" Text="" FontSize="10" CharacterSpacing="60" Foreground="#7A7A86" VerticalAlignment="Center" HorizontalAlignment="Right" />
+                    <TextBlock x:Name="FeedCountTxt" Grid.Column="2" Text="" FontSize="10" CharacterSpacing="60" Foreground="#7A7A86" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,8,0" />
+
+                    <!-- Horizontal / Landscape Orientation Toggle -->
+                    <Button x:Name="TopRotateBtn" Grid.Column="3" Background="Transparent" BorderThickness="0" Padding="6,4" Margin="0,0,2,0" Click="ToggleOrientation_Click">
+                        <TextBlock x:Name="TopRotateIcon" Text="&#xE7AD;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#B4B4C2" VerticalAlignment="Center" />
+                    </Button>
+
+                    <!-- Right Quick Search Icon Button -->
+                    <Button x:Name="TopQuickSearchBtn" Grid.Column="4" Background="Transparent" BorderThickness="0" Padding="6,4" Click="NavSearch_Click">
+                        <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#FFFFFF" VerticalAlignment="Center" />
+                    </Button>
                 </Grid>
 
                 <!-- Oversized Bleeding Zune / Windows Phone Metro Pivot Strip -->
@@ -53,6 +71,13 @@
                             <StackPanel>
                                 <TextBlock x:Name="PivotFollowingTxt" Text="following" FontSize="36" FontWeight="Light" Foreground="#5A5A66" Margin="0,0,0,3" />
                                 <Border x:Name="PivotFollowingBar" Height="2" Background="Transparent" />
+                            </StackPanel>
+                        </Button>
+
+                        <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,20,0" Click="PivotImages_Click">
+                            <StackPanel>
+                                <TextBlock x:Name="PivotImagesTxt" Text="images" FontSize="36" FontWeight="Light" Foreground="#5A5A66" Margin="0,0,0,3" />
+                                <Border x:Name="PivotImagesBar" Height="2" Background="Transparent" />
                             </StackPanel>
                         </Button>
 
@@ -220,6 +245,92 @@
                                         <TextBlock Text="VIEWS" FontSize="9" FontWeight="SemiBold" Foreground="#7A7A86" />
                                     </StackPanel>
                                 </Grid>
+                                <!-- Creator Media Type Tabs (Videos / Images / Collections) -->
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                    <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,14,0" Click="CreatorMediaTab_Click" Tag="g">
+                                        <Border x:Name="CreatorMediaGifsBar" BorderBrush="#D61A33" BorderThickness="0,0,0,2" Padding="2,3">
+                                            <TextBlock x:Name="CreatorMediaGifsTxt" Text="VIDEOS" FontSize="10" FontWeight="Bold" CharacterSpacing="60" Foreground="#FFFFFF" />
+                                        </Border>
+                                    </Button>
+                                    <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,14,0" Click="CreatorMediaTab_Click" Tag="i">
+                                        <Border x:Name="CreatorMediaImagesBar" BorderBrush="Transparent" BorderThickness="0,0,0,2" Padding="2,3">
+                                            <TextBlock x:Name="CreatorMediaImagesTxt" Text="IMAGES" FontSize="10" FontWeight="SemiBold" CharacterSpacing="60" Foreground="#7A7A86" />
+                                        </Border>
+                                    </Button>
+                                    <Button Background="Transparent" BorderThickness="0" Padding="0" Click="CreatorMediaTab_Click" Tag="collections">
+                                        <Border x:Name="CreatorMediaColsBar" BorderBrush="Transparent" BorderThickness="0,0,0,2" Padding="2,3">
+                                            <TextBlock x:Name="CreatorMediaColsTxt" Text="COLLECTIONS" FontSize="10" FontWeight="SemiBold" CharacterSpacing="60" Foreground="#7A7A86" />
+                                        </Border>
+                                    </Button>
+                                </StackPanel>
+
+                                <!-- Creator Profile Sort Sub-Tabs (Latest / Trending / Top) -->
+                                <StackPanel x:Name="CreatorSortTabsRow" Orientation="Horizontal" Margin="0,6,0,0">
+                                    <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,14,0" Click="ContextSubTab_Click" Tag="latest">
+                                        <Border x:Name="CreatorTabLatestBar" BorderBrush="#D61A33" BorderThickness="0,0,0,2" Padding="2,3">
+                                            <TextBlock x:Name="CreatorTabLatestTxt" Text="LATEST" FontSize="9" FontWeight="Bold" CharacterSpacing="60" Foreground="#FFFFFF" />
+                                        </Border>
+                                    </Button>
+                                    <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,14,0" Click="ContextSubTab_Click" Tag="trending">
+                                        <Border x:Name="CreatorTabTrendingBar" BorderBrush="Transparent" BorderThickness="0,0,0,2" Padding="2,3">
+                                            <TextBlock x:Name="CreatorTabTrendingTxt" Text="TRENDING" FontSize="9" FontWeight="SemiBold" CharacterSpacing="60" Foreground="#7A7A86" />
+                                        </Border>
+                                    </Button>
+                                    <Button Background="Transparent" BorderThickness="0" Padding="0" Click="ContextSubTab_Click" Tag="best">
+                                        <Border x:Name="CreatorTabTopBar" BorderBrush="Transparent" BorderThickness="0,0,0,2" Padding="2,3">
+                                            <TextBlock x:Name="CreatorTabTopTxt" Text="TOP" FontSize="9" FontWeight="SemiBold" CharacterSpacing="60" Foreground="#7A7A86" />
+                                        </Border>
+                                    </Button>
+                                </StackPanel>
+
+                                <!-- Creator Tag Cloud (1:1 RedGIFs profile tag refinement) -->
+                                <ScrollViewer x:Name="CreatorTagCloudScroll" Visibility="Collapsed" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" HorizontalScrollMode="Enabled" VerticalScrollMode="Disabled" Margin="0,8,0,0">
+                                    <StackPanel x:Name="CreatorTagCloudPanel" Orientation="Horizontal" />
+                                </ScrollViewer>
+
+                                <!-- Creator Collections List (shown when COLLECTIONS tab active) -->
+                                <StackPanel x:Name="CreatorCollectionsPanel" Visibility="Collapsed" Margin="0,8,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Metro Niche Header Card (shown when browsing a Niche) -->
+                        <Border x:Name="NicheBannerCard" Background="#0E0E12" BorderBrush="#24242E" BorderThickness="1" Margin="4,4,4,8" Padding="12" Visibility="Collapsed">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border x:Name="NicheBannerThumb" Grid.Column="0" Width="56" Height="56" Background="#16161C" BorderBrush="#D61A33" BorderThickness="1" Margin="0,0,12,0" />
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock x:Name="NicheBannerNameTxt" Text="Niche" FontSize="18" FontWeight="SemiBold" Foreground="#FFFFFF" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock x:Name="NicheBannerStatsTxt" Text="" FontSize="10" CharacterSpacing="50" Foreground="#D61A33" Margin="0,2,0,0" />
+                                        <TextBlock x:Name="NicheBannerDescTxt" Text="" FontSize="11" Foreground="#9A9AA8" TextWrapping="Wrap" MaxLines="2" Margin="0,3,0,0" />
+                                    </StackPanel>
+                                </Grid>
+                                <!-- Niche Sub-Tabs (Trending / Hot / Top / Latest) -->
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                    <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,14,0" Click="ContextSubTab_Click" Tag="trending">
+                                        <Border x:Name="NicheTabTrendingBar" BorderBrush="#D61A33" BorderThickness="0,0,0,2" Padding="2,3">
+                                            <TextBlock x:Name="NicheTabTrendingTxt" Text="TRENDING" FontSize="10" FontWeight="Bold" CharacterSpacing="60" Foreground="#FFFFFF" />
+                                        </Border>
+                                    </Button>
+                                    <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,14,0" Click="ContextSubTab_Click" Tag="hot">
+                                        <Border x:Name="NicheTabHotBar" BorderBrush="Transparent" BorderThickness="0,0,0,2" Padding="2,3">
+                                            <TextBlock x:Name="NicheTabHotTxt" Text="HOT" FontSize="10" FontWeight="SemiBold" CharacterSpacing="60" Foreground="#7A7A86" />
+                                        </Border>
+                                    </Button>
+                                    <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,14,0" Click="ContextSubTab_Click" Tag="best">
+                                        <Border x:Name="NicheTabTopBar" BorderBrush="Transparent" BorderThickness="0,0,0,2" Padding="2,3">
+                                            <TextBlock x:Name="NicheTabTopTxt" Text="TOP" FontSize="10" FontWeight="SemiBold" CharacterSpacing="60" Foreground="#7A7A86" />
+                                        </Border>
+                                    </Button>
+                                    <Button Background="Transparent" BorderThickness="0" Padding="0" Click="ContextSubTab_Click" Tag="latest">
+                                        <Border x:Name="NicheTabLatestBar" BorderBrush="Transparent" BorderThickness="0,0,0,2" Padding="2,3">
+                                            <TextBlock x:Name="NicheTabLatestTxt" Text="LATEST" FontSize="10" FontWeight="SemiBold" CharacterSpacing="60" Foreground="#7A7A86" />
+                                        </Border>
+                                    </Button>
+                                </StackPanel>
                             </StackPanel>
                         </Border>
 
@@ -283,7 +394,26 @@
                         </Button>
                     </StackPanel>
 
-                    <!-- Live Tag Suggestions from /v2/tags/suggest -->
+                    <!-- Search Media Type Filter (Videos / Images / All) -->
+                    <StackPanel x:Name="SearchMediaTypeRow" Orientation="Horizontal" Margin="0,0,0,10">
+                        <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,8,0" Click="SearchMediaType_Click" Tag="g">
+                            <Border x:Name="SearchTypeGifsBorder" Background="#D61A33" BorderBrush="#D61A33" BorderThickness="1" Padding="10,4">
+                                <TextBlock x:Name="SearchTypeGifsTxt" Text="VIDEOS" FontSize="9" FontWeight="Bold" Foreground="#FFFFFF" />
+                            </Border>
+                        </Button>
+                        <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,8,0" Click="SearchMediaType_Click" Tag="i">
+                            <Border x:Name="SearchTypeImagesBorder" Background="#121216" BorderBrush="#2A2A34" BorderThickness="1" Padding="10,4">
+                                <TextBlock x:Name="SearchTypeImagesTxt" Text="IMAGES" FontSize="9" FontWeight="SemiBold" Foreground="#B4B4C2" />
+                            </Border>
+                        </Button>
+                        <Button Background="Transparent" BorderThickness="0" Padding="0" Click="SearchMediaType_Click" Tag="all">
+                            <Border x:Name="SearchTypeAllBorder" Background="#121216" BorderBrush="#2A2A34" BorderThickness="1" Padding="10,4">
+                                <TextBlock x:Name="SearchTypeAllTxt" Text="ALL MEDIA" FontSize="9" FontWeight="SemiBold" Foreground="#B4B4C2" />
+                            </Border>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- Live Tag Suggestions from /v2/search/suggest -->
                     <StackPanel x:Name="SearchSuggestSection" Visibility="Collapsed" Margin="0,0,0,12">
                         <TextBlock Text="SUGGESTED TAGS" FontSize="9" FontWeight="Bold" CharacterSpacing="100" Foreground="#D61A33" Margin="0,0,0,6" />
                         <StackPanel x:Name="SearchSuggestPanel" />
@@ -322,16 +452,33 @@
             <!-- 3. NICHES DIRECTORY VIEW -->
             <ScrollViewer x:Name="NichesViewContainer" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="8,8,8,20">
-                    <Grid Margin="2,0,2,8">
+                    <Grid Margin="2,0,2,6">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="POPULAR NICHES" FontSize="10" FontWeight="Bold" Foreground="#8C8C98" VerticalAlignment="Center" />
+                        <TextBlock Text="NICHES DIRECTORY" FontSize="10" FontWeight="Bold" Foreground="#8C8C98" VerticalAlignment="Center" />
                         <Button Grid.Column="1" Background="Transparent" BorderThickness="0" Padding="4,2" Click="RefreshNiches_Click">
                             <TextBlock Text="RELOAD" FontSize="10" FontWeight="Bold" Foreground="#D61A33" />
                         </Button>
                     </Grid>
+                    <StackPanel Orientation="Horizontal" Margin="2,0,2,8">
+                        <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,12,0" Click="NichesSort_Click" Tag="subscribers">
+                            <Border x:Name="NichesSortPopBar" BorderBrush="#D61A33" BorderThickness="0,0,0,2" Padding="2,3">
+                                <TextBlock x:Name="NichesSortPopTxt" Text="POPULAR" FontSize="10" FontWeight="Bold" Foreground="#FFFFFF" />
+                            </Border>
+                        </Button>
+                        <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,12,0" Click="NichesSort_Click" Tag="posts">
+                            <Border x:Name="NichesSortPostsBar" BorderBrush="Transparent" BorderThickness="0,0,0,2" Padding="2,3">
+                                <TextBlock x:Name="NichesSortPostsTxt" Text="MOST POSTS" FontSize="10" FontWeight="SemiBold" Foreground="#7A7A86" />
+                            </Border>
+                        </Button>
+                        <Button Background="Transparent" BorderThickness="0" Padding="0" Click="NichesSort_Click" Tag="alphabetical_asc">
+                            <Border x:Name="NichesSortAZBar" BorderBrush="Transparent" BorderThickness="0,0,0,2" Padding="2,3">
+                                <TextBlock x:Name="NichesSortAZTxt" Text="A-Z" FontSize="10" FontWeight="SemiBold" Foreground="#7A7A86" />
+                            </Border>
+                        </Button>
+                    </StackPanel>
                     <ProgressRing x:Name="NichesProgressRing" Width="32" Height="32" IsActive="False" Foreground="#D61A33" HorizontalAlignment="Center" Margin="0,16" Visibility="Collapsed" />
                     <StackPanel x:Name="NichesListPanel" />
                     <Button x:Name="LoadMoreNichesBtn" Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Stretch" Margin="0,8,0,4" Visibility="Collapsed" Click="LoadMoreNiches_Click">
@@ -345,16 +492,33 @@
             <!-- 4. CREATORS DIRECTORY VIEW -->
             <ScrollViewer x:Name="CreatorsViewContainer" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="8,8,8,20">
-                    <Grid Margin="2,0,2,8">
+                    <Grid Margin="2,0,2,6">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="TRENDING CREATORS" FontSize="10" FontWeight="Bold" Foreground="#8C8C98" VerticalAlignment="Center" />
+                        <TextBlock Text="CREATORS DIRECTORY" FontSize="10" FontWeight="Bold" Foreground="#8C8C98" VerticalAlignment="Center" />
                         <Button Grid.Column="1" Background="Transparent" BorderThickness="0" Padding="4,2" Click="RefreshCreators_Click">
                             <TextBlock Text="RELOAD" FontSize="10" FontWeight="Bold" Foreground="#D61A33" />
                         </Button>
                     </Grid>
+                    <StackPanel Orientation="Horizontal" Margin="2,0,2,8">
+                        <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,12,0" Click="CreatorsSort_Click" Tag="trending">
+                            <Border x:Name="CreatorsSortTrendBar" BorderBrush="#D61A33" BorderThickness="0,0,0,2" Padding="2,3">
+                                <TextBlock x:Name="CreatorsSortTrendTxt" Text="TRENDING" FontSize="10" FontWeight="Bold" Foreground="#FFFFFF" />
+                            </Border>
+                        </Button>
+                        <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,12,0" Click="CreatorsSort_Click" Tag="views">
+                            <Border x:Name="CreatorsSortViewsBar" BorderBrush="Transparent" BorderThickness="0,0,0,2" Padding="2,3">
+                                <TextBlock x:Name="CreatorsSortViewsTxt" Text="MOST VIEWS" FontSize="10" FontWeight="SemiBold" Foreground="#7A7A86" />
+                            </Border>
+                        </Button>
+                        <Button Background="Transparent" BorderThickness="0" Padding="0" Click="CreatorsVerifiedToggle_Click">
+                            <Border x:Name="CreatorsVerifiedBorder" Background="#121216" BorderBrush="#2A2A34" BorderThickness="1" Padding="8,3">
+                                <TextBlock x:Name="CreatorsVerifiedTxt" Text="VERIFIED" FontSize="9" FontWeight="SemiBold" Foreground="#B4B4C2" />
+                            </Border>
+                        </Button>
+                    </StackPanel>
                     <ProgressRing x:Name="CreatorsProgressRing" Width="32" Height="32" IsActive="False" Foreground="#D61A33" HorizontalAlignment="Center" Margin="0,16" Visibility="Collapsed" />
                     <StackPanel x:Name="CreatorsListPanel" />
                     <Button x:Name="LoadMoreCreatorsBtn" Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Stretch" Margin="0,8,0,4" Visibility="Collapsed" Click="LoadMoreCreators_Click">
@@ -456,7 +620,7 @@
                         </Button>
                     </Grid>
 
-                    <TextBlock x:Name="SettingsStatusTxt" Text="RedView Metro for Windows 10 Mobile v0.0.7.0" FontSize="11" Foreground="#8C8C98" TextWrapping="Wrap" Margin="0,4,0,0" />
+                    <TextBlock x:Name="SettingsStatusTxt" Text="RedView Metro for Windows 10 Mobile v0.0.10.0" FontSize="11" Foreground="#8C8C98" TextWrapping="Wrap" Margin="0,4,0,0" />
                 </StackPanel>
             </ScrollViewer>
         </Grid>
@@ -479,6 +643,13 @@
                         <StackPanel Orientation="Horizontal" Margin="0,5">
                             <Border x:Name="DrawerFollowingBar" Width="3" Height="18" Background="Transparent" Margin="0,0,10,0" />
                             <TextBlock x:Name="DrawerFollowingTxt" Text="following" FontSize="19" FontWeight="Light" Foreground="#B4B4C2" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="PivotImages_Click">
+                        <StackPanel Orientation="Horizontal" Margin="0,5">
+                            <Border x:Name="DrawerImagesBar" Width="3" Height="18" Background="Transparent" Margin="0,0,10,0" />
+                            <TextBlock x:Name="DrawerImagesTxt" Text="images" FontSize="19" FontWeight="Light" Foreground="#B4B4C2" />
                         </StackPanel>
                     </Button>
 
@@ -584,7 +755,7 @@
 
         <!-- 1:1 REDGIFS FULLSCREEN VERTICAL SWIPE PLAYER IN PURE METRO UI -->
         <Grid x:Name="FullscreenOverlay" Grid.RowSpan="3" Background="#000000" Visibility="Collapsed"
-              ManipulationMode="TranslateY" ManipulationCompleted="Player_ManipulationCompleted">
+              ManipulationMode="TranslateX,TranslateY" ManipulationCompleted="Player_ManipulationCompleted">
             <Image x:Name="PlayerPosterImage" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
             <MediaElement x:Name="PlayerMedia" Stretch="Uniform" AutoPlay="True" IsLooping="False"
                           HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -625,6 +796,8 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
                     <Button Grid.Column="0" Background="Transparent" BorderThickness="0" Padding="0" Click="ClosePlayer_Click">
@@ -644,14 +817,26 @@
                         </Border>
                     </Button>
 
-                    <Button Grid.Column="3" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,6,0" Click="PlayerCycleQuality_Click">
+                    <Button Grid.Column="3" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,6,0" Click="PlayerCycleSpeed_Click">
+                        <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Padding="8,6">
+                            <TextBlock x:Name="PlayerSpeedTxt" Text="1.0x" FontSize="10" FontWeight="Bold" Foreground="#FFFFFF" />
+                        </Border>
+                    </Button>
+
+                    <Button Grid.Column="4" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,6,0" Click="PlayerCycleQuality_Click">
                         <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Padding="9,6">
                             <TextBlock x:Name="PlayerQualityTxt" Text="AUTO" FontSize="10" FontWeight="Bold" Foreground="#FFFFFF" />
                         </Border>
                     </Button>
 
-                    <Button Grid.Column="4" Background="Transparent" BorderThickness="0" Padding="0" Click="OpenTagsSheet_Click">
-                        <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="36" Height="34">
+                    <Button Grid.Column="5" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,6,0" Click="ToggleOrientation_Click">
+                        <Border x:Name="PlayerRotateBorder" Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="34" Height="34">
+                            <TextBlock Text="&#xE7AD;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </Button>
+
+                    <Button Grid.Column="6" Background="Transparent" BorderThickness="0" Padding="0" Click="OpenTagsSheet_Click">
+                        <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="34" Height="34">
                             <TextBlock Text="&#xE8EC;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                     </Button>
@@ -702,6 +887,13 @@
                 <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,8" Click="PlayerCopyLink_Click">
                     <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="44" Height="38">
                         <TextBlock Text="&#xE8C8;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </Button>
+
+                <!-- See More Like This (Similar Clips) -->
+                <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,8" Click="PlayerSimilar_Click">
+                    <Border Background="#AA000000" BorderBrush="#D61A33" BorderThickness="1" Width="44" Height="36">
+                        <TextBlock Text="&#xE8AB;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                 </Button>
 
@@ -811,6 +1003,110 @@
                     </Grid>
                 </Border>
             </Grid>
+        </Grid>
+
+        <!-- LEFT HAMBURGER NAVIGATION DRAWER (WEBSITE STRUCTURE + METRO UI LAYER) -->
+        <Grid x:Name="HamburgerDrawerOverlay" Grid.RowSpan="3" Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="268" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border Grid.Column="0" Background="#FF0A0A0D" BorderBrush="#FF24242E" BorderThickness="0,0,1,0">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="14,14,14,24">
+                        <Grid Margin="0,0,0,14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <StackPanel Width="14" Margin="0,0,8,0" VerticalAlignment="Center">
+                                    <Border Height="2" Background="#8C0C1F" Margin="0,0,0,1" />
+                                    <Border Height="2" Background="#D61A33" Margin="0,0,2,1" />
+                                    <Border Height="2" Background="#F8697B" Margin="0,0,4,1" />
+                                    <Border Height="2" Background="#FF8FA0" Margin="0,0,6,0" />
+                                </StackPanel>
+                                <TextBlock Text="REDVIEW" FontSize="13" FontWeight="Bold" CharacterSpacing="180" Foreground="#FFFFFF" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Background="Transparent" BorderThickness="0" Padding="6,4" Click="HamburgerClose_Click">
+                                <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#B4B4C2" />
+                            </Button>
+                        </Grid>
+
+                        <TextBlock Text="FEEDS" FontSize="9" FontWeight="Bold" CharacterSpacing="140" Foreground="#D61A33" Margin="0,2,0,6" />
+                        <Button Background="Transparent" BorderThickness="0" Padding="4,7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="HamNavFeed_Click" Tag="ForYou|trending">
+                            <TextBlock Text="For You (Trending)" FontSize="17" FontWeight="Light" Foreground="#FFFFFF" />
+                        </Button>
+                        <Button Background="Transparent" BorderThickness="0" Padding="4,7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="HamNavFeed_Click" Tag="Following|latest">
+                            <TextBlock Text="Following" FontSize="17" FontWeight="Light" Foreground="#FFFFFF" />
+                        </Button>
+                        <Button Background="Transparent" BorderThickness="0" Padding="4,7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="HamNavFeed_Click" Tag="Images|trending">
+                            <TextBlock Text="Images &amp; Galleries" FontSize="17" FontWeight="Light" Foreground="#FFFFFF" />
+                        </Button>
+                        <Button Background="Transparent" BorderThickness="0" Padding="4,7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="HamNavFeed_Click" Tag="ForYou|latest">
+                            <TextBlock Text="Latest / New" FontSize="17" FontWeight="Light" Foreground="#D0D0DC" />
+                        </Button>
+                        <Button Background="Transparent" BorderThickness="0" Padding="4,7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="HamNavFeed_Click" Tag="ForYou|top7">
+                            <TextBlock Text="Top This Week" FontSize="17" FontWeight="Light" Foreground="#D0D0DC" />
+                        </Button>
+                        <Button Background="Transparent" BorderThickness="0" Padding="4,7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="HamNavFeed_Click" Tag="ForYou|top28">
+                            <TextBlock Text="Top This Month" FontSize="17" FontWeight="Light" Foreground="#D0D0DC" />
+                        </Button>
+                        <Button Background="Transparent" BorderThickness="0" Padding="4,7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="HamNavFeed_Click" Tag="ForYou|best">
+                            <TextBlock Text="Top All Time" FontSize="17" FontWeight="Light" Foreground="#D0D0DC" />
+                        </Button>
+
+                        <Border Height="1" Background="#1D1D24" Margin="0,10,0,10" />
+                        <TextBlock Text="DISCOVER" FontSize="9" FontWeight="Bold" CharacterSpacing="140" Foreground="#D61A33" Margin="0,0,0,6" />
+                        <Button Background="Transparent" BorderThickness="0" Padding="4,7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="HamNavPivot_Click" Tag="Search">
+                            <TextBlock Text="Search &amp; Trending Tags" FontSize="17" FontWeight="Light" Foreground="#FFFFFF" />
+                        </Button>
+                        <Button Background="Transparent" BorderThickness="0" Padding="4,7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="HamNavPivot_Click" Tag="Niches">
+                            <TextBlock Text="Niches" FontSize="17" FontWeight="Light" Foreground="#FFFFFF" />
+                        </Button>
+                        <Button Background="Transparent" BorderThickness="0" Padding="4,7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="HamNavPivot_Click" Tag="Creators">
+                            <TextBlock Text="Creators" FontSize="17" FontWeight="Light" Foreground="#FFFFFF" />
+                        </Button>
+
+                        <Border Height="1" Background="#1D1D24" Margin="0,10,0,10" />
+                        <TextBlock Text="LIBRARY &amp; APP" FontSize="9" FontWeight="Bold" CharacterSpacing="140" Foreground="#D61A33" Margin="0,0,0,6" />
+                        <Button Background="Transparent" BorderThickness="0" Padding="4,7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="HamNavPivot_Click" Tag="Saved">
+                            <TextBlock Text="Saved / Likes" FontSize="17" FontWeight="Light" Foreground="#FFFFFF" />
+                        </Button>
+                        <Button Background="Transparent" BorderThickness="0" Padding="4,7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="HamNavPivot_Click" Tag="History">
+                            <TextBlock Text="Watch History" FontSize="17" FontWeight="Light" Foreground="#FFFFFF" />
+                        </Button>
+                        <Button Background="Transparent" BorderThickness="0" Padding="4,7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="HamNavPivot_Click" Tag="Settings">
+                            <TextBlock Text="Settings &amp; App Lock" FontSize="17" FontWeight="Light" Foreground="#FFFFFF" />
+                        </Button>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+            <Border Grid.Column="1" Background="#AA000000" Tapped="HamburgerBackdrop_Tapped" />
+        </Grid>
+
+        <!-- WEBSITE SORT SUBMENU SHEET -->
+        <Grid x:Name="SortMenuOverlay" Grid.RowSpan="3" Background="#B8000000" Visibility="Collapsed" Tapped="SortMenuBackdrop_Tapped">
+            <Border VerticalAlignment="Bottom" Background="#FF0D0D11" BorderBrush="#D61A33" BorderThickness="0,2,0,0" Padding="16,14,16,20">
+                <StackPanel>
+                    <TextBlock Text="SORT FEED BY" FontSize="10" FontWeight="Bold" CharacterSpacing="120" Foreground="#D61A33" Margin="0,0,0,10" />
+                    <Button Background="Transparent" BorderThickness="0" Padding="4,9" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="SortMenuPick_Click" Tag="trending">
+                        <TextBlock Text="Trending" FontSize="18" FontWeight="Light" Foreground="#FFFFFF" />
+                    </Button>
+                    <Button Background="Transparent" BorderThickness="0" Padding="4,9" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="SortMenuPick_Click" Tag="latest">
+                        <TextBlock Text="Latest / New" FontSize="18" FontWeight="Light" Foreground="#FFFFFF" />
+                    </Button>
+                    <Button Background="Transparent" BorderThickness="0" Padding="4,9" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="SortMenuPick_Click" Tag="top7">
+                        <TextBlock Text="Top This Week" FontSize="18" FontWeight="Light" Foreground="#FFFFFF" />
+                    </Button>
+                    <Button Background="Transparent" BorderThickness="0" Padding="4,9" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="SortMenuPick_Click" Tag="top28">
+                        <TextBlock Text="Top This Month" FontSize="18" FontWeight="Light" Foreground="#FFFFFF" />
+                    </Button>
+                    <Button Background="Transparent" BorderThickness="0" Padding="4,9" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="SortMenuPick_Click" Tag="best">
+                        <TextBlock Text="Top All Time (Best)" FontSize="18" FontWeight="Light" Foreground="#FFFFFF" />
+                    </Button>
+                </StackPanel>
+            </Border>
         </Grid>
 
         <!-- APP SWITCHER PRIVACY SHIELD (HIDES SCREEN ON APP SWITCH / MULTITASKING) -->
@@ -975,6 +1271,81 @@
                     </Border>
                 </Button>
             </StackPanel>
+        </Grid>
+
+
+        <!-- FULLSCREEN PINCH-ZOOM IMAGE & MULTI-IMAGE GALLERY VIEWER -->
+        <Grid x:Name="ImageGalleryOverlay" Grid.RowSpan="3" Background="#000000" Visibility="Collapsed">
+            <ScrollViewer x:Name="ImgViewerScroll" ZoomMode="Enabled" MinZoomFactor="1.0" MaxZoomFactor="4.0"
+                          HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"
+                          HorizontalScrollMode="Auto" VerticalScrollMode="Auto">
+                <Image x:Name="ImgViewerImage" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </ScrollViewer>
+
+            <ProgressRing x:Name="ImgViewerProgress" Width="38" Height="38" IsActive="False" Foreground="#D61A33" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+
+            <!-- Top Bar -->
+            <Border VerticalAlignment="Top" Padding="10,10,10,14" Background="#CC000000">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Button Grid.Column="0" Background="Transparent" BorderThickness="0" Padding="0" Click="CloseImgViewer_Click">
+                        <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="36" Height="34">
+                            <TextBlock Text="&#xE72B;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </Button>
+                    <TextBlock x:Name="ImgViewerCounterTxt" Grid.Column="1" Text="1 / 1" FontSize="12" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                    <Button Grid.Column="2" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,6,0" Click="ToggleOrientation_Click">
+                        <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="36" Height="34">
+                            <TextBlock Text="&#xE7AD;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </Button>
+                    <Button Grid.Column="3" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,6,0" Click="ImgViewerFav_Click">
+                        <Border x:Name="ImgViewerFavBorder" Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="36" Height="34">
+                            <TextBlock x:Name="ImgViewerFavIcon" Text="&#xEB51;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </Button>
+                    <Button Grid.Column="4" Background="Transparent" BorderThickness="0" Padding="0" Click="ImgViewerOpenWeb_Click">
+                        <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="36" Height="34">
+                            <TextBlock Text="&#xE72D;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </Button>
+                </Grid>
+            </Border>
+
+            <!-- Prev / Next Gallery Arrows -->
+            <Button x:Name="ImgViewerPrevBtn" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0" Background="Transparent" BorderThickness="0" Padding="0" Visibility="Collapsed" Click="ImgViewerPrev_Click">
+                <Border Background="#AA000000" BorderBrush="#44FFFFFF" BorderThickness="1" Width="40" Height="48">
+                    <TextBlock Text="&#xE76B;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+            </Button>
+            <Button x:Name="ImgViewerNextBtn" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" Background="Transparent" BorderThickness="0" Padding="0" Visibility="Collapsed" Click="ImgViewerNext_Click">
+                <Border Background="#AA000000" BorderBrush="#44FFFFFF" BorderThickness="1" Width="40" Height="48">
+                    <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+            </Button>
+
+            <!-- Bottom Creator & Caption Bar -->
+            <Border VerticalAlignment="Bottom" Padding="12,10,12,12" Background="#CC000000">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <Button Background="Transparent" BorderThickness="0" Padding="0" HorizontalContentAlignment="Left" Click="ImgViewerCreator_Click">
+                            <TextBlock x:Name="ImgViewerCreatorTxt" Text="@creator" FontSize="14" FontWeight="SemiBold" Foreground="#FFFFFF" />
+                        </Button>
+                        <TextBlock x:Name="ImgViewerDescTxt" Text="" FontSize="11" Foreground="#C8C8D4" TextTrimming="CharacterEllipsis" MaxLines="1" Margin="0,2,0,0" />
+                    </StackPanel>
+                    <TextBlock x:Name="ImgViewerGalleryBadgeTxt" Grid.Column="1" Text="IMAGE" FontSize="10" FontWeight="Bold" Foreground="#D61A33" VerticalAlignment="Center" Margin="8,0,0,0" />
+                </Grid>
+            </Border>
         </Grid>
 
         <!-- SHARP METRO TOAST BANNER -->

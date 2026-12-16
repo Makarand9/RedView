@@ -8,7 +8,7 @@
   <Identity
     Name="RedView.Client.W10M"
     Publisher="CN=RedViewW10M"
-    Version="0.0.8.1" />
+    Version="0.0.10.0" />
 
   <mp:PhoneIdentity PhoneProductId="f4c912b3-78a4-4e21-9b56-c80123e4a912" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
@@ -37,6 +37,11 @@
         <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png"
           Square310x310Logo="Assets\Square310x310Logo.png" />
         <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#000000" />
+        <uap:InitialRotationPreference>
+          <uap:Rotation Preference="portrait" />
+          <uap:Rotation Preference="landscape" />
+          <uap:Rotation Preference="landscapeFlipped" />
+        </uap:InitialRotationPreference>
         <uap:LockScreen Notification="badgeAndTileText" BadgeLogo="Assets\BadgeLogo.png" />
       </uap:VisualElements>
     </Application>

@@ -228,6 +228,243 @@ namespace RedViewW10M.Services
             }
         }
 
+
+        public async Task<List<GifItem>> GetImagesFeedAsync(string order, int page, int count = 30, CancellationToken ct = default(CancellationToken))
+        {
+            int p = ClampPage(page);
+            int c = ClampCount(count);
+            string ord = MapOrder(order);
+            if (p == 1 && ord == "trending")
+            {
+                try
+                {
+                    JsonObject tr = await GetJsonAsync("/explore/trending-images", ct);
+                    List<GifItem> trList = ParseGifList(tr);
+                    if (trList.Count > 0)
+                    {
+                        foreach (GifItem item in trList) item.IsImage = true;
+                        return trList;
+                    }
+                }
+                catch (OperationCanceledException) { throw; }
+                catch { }
+            }
+            string path = "/gifs/search?type=i&order=" + Uri.EscapeDataString(ord) + "&count=" + c + "&page=" + p;
+            JsonObject root = await GetJsonAsync(path, ct);
+            List<GifItem> items = ParseGifList(root);
+            foreach (GifItem item in items) item.IsImage = true;
+            return items;
+        }
+
+        public async Task<List<GifItem>> GetGalleryAsync(string galleryId, CancellationToken ct = default(CancellationToken))
+        {
+            if (string.IsNullOrWhiteSpace(galleryId)) return new List<GifItem>();
+            JsonObject root = await GetJsonAsync("/gallery/" + Uri.EscapeDataString(galleryId.Trim()), ct);
+            List<GifItem> items = ParseGifList(root);
+            foreach (GifItem item in items) item.IsImage = true;
+            return items;
+        }
+
+        public async Task<List<GifItem>> SearchGifsWithTypeAsync(string query, string order, string mediaType, int page, int count = 30, CancellationToken ct = default(CancellationToken))
+        {
+            string mt = string.IsNullOrWhiteSpace(mediaType) ? "g" : mediaType.Trim().ToLowerInvariant();
+            if (mt == "g") return await SearchGifsAsync(query, order, page, count, ct);
+
+            string clean = (query ?? "").Trim();
+            while (clean.StartsWith("#")) clean = clean.Substring(1).Trim();
+            LastResolvedTagQuery = clean;
+            if (string.IsNullOrWhiteSpace(clean))
+            {
+                return mt == "i"
+                    ? await GetImagesFeedAsync(order, page, count, ct)
+                    : await GetGlobalFeedAsync(order, page, count, ct);
+            }
+
+            int p = ClampPage(page);
+            int c = ClampCount(count);
+            string ord = MapOrder(order);
+            string normalizedTags = string.Join(",",
+                clean.Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
+                     .Select(t => t.Trim().TrimStart('#').Trim())
+                     .Where(t => !string.IsNullOrWhiteSpace(t)));
+
+            string typeParam = (mt == "i") ? "&type=i" : "";
+            string path = "/gifs/search?order=" + Uri.EscapeDataString(ord) + typeParam +
+                          "&count=" + c + "&page=" + p + "&tags=" + Uri.EscapeDataString(normalizedTags);
+            JsonObject root = await GetJsonAsync(path, ct);
+            List<GifItem> list = ParseGifList(root);
+            if (mt == "i")
+            {
+                foreach (GifItem g in list) g.IsImage = true;
+            }
+            return list;
+        }
+
+        public async Task<List<GifItem>> GetCreatorMediaAsync(string userName, string order, string mediaType, int page, int count = 30)
+        {
+            int p = ClampPage(page);
+            int c = ClampCount(count);
+            string ord = MapCreatorOrder(order);
+            string mt = string.IsNullOrWhiteSpace(mediaType) ? "g" : mediaType.Trim().ToLowerInvariant();
+            try
+            {
+                string path = "/users/" + Uri.EscapeDataString((userName ?? "").Trim()) + "/search?order=" +
+                              Uri.EscapeDataString(ord) + "&type=" + Uri.EscapeDataString(mt) + "&count=" + c + "&page=" + p;
+                JsonObject root = await GetJsonAsync(path);
+                List<GifItem> list = ParseGifList(root);
+                if (mt == "i")
+                {
+                    foreach (GifItem g in list) g.IsImage = true;
+                }
+                return list;
+            }
+            catch (Exception ex)
+            {
+                if (ord != "new" && ex.Message.IndexOf("400", StringComparison.Ordinal) >= 0)
+                {
+                    string path = "/users/" + Uri.EscapeDataString((userName ?? "").Trim()) + "/search?order=new&type=" +
+                                  Uri.EscapeDataString(mt) + "&count=" + c + "&page=" + p;
+                    JsonObject root = await GetJsonAsync(path);
+                    List<GifItem> list = ParseGifList(root);
+                    if (mt == "i")
+                    {
+                        foreach (GifItem g in list) g.IsImage = true;
+                    }
+                    return list;
+                }
+                throw;
+            }
+        }
+
+        public async Task<List<CollectionItem>> GetCreatorCollectionsAsync(string userName)
+        {
+            List<CollectionItem> list = new List<CollectionItem>();
+            try
+            {
+                string path = "/users/" + Uri.EscapeDataString((userName ?? "").Trim()) + "/collections?count=40&page=1";
+                JsonObject root = await GetJsonAsync(path);
+                JsonArray arr = JsonUtil.GetArray(root, "collections") ?? JsonUtil.GetArray(root, "items");
+                if (arr != null)
+                {
+                    for (int i = 0; i < arr.Count; i++)
+                    {
+                        if (arr[i].ValueType != JsonValueType.Object) continue;
+                        JsonObject o = arr[i].GetObject();
+                        CollectionItem col = new CollectionItem();
+                        col.FolderId = JsonUtil.GetString(o, "folderId");
+                        if (string.IsNullOrEmpty(col.FolderId)) col.FolderId = JsonUtil.GetString(o, "id");
+                        col.FolderName = JsonUtil.GetString(o, "folderName");
+                        if (string.IsNullOrEmpty(col.FolderName)) col.FolderName = JsonUtil.GetString(o, "name", "Collection");
+                        col.GifsCount = (long)JsonUtil.GetDouble(o, "gifsCount", 0);
+                        if (col.GifsCount == 0) col.GifsCount = (long)JsonUtil.GetDouble(o, "gifs", 0);
+                        col.ThumbnailUrl = JsonUtil.GetString(o, "thumbnail");
+                        if (string.IsNullOrEmpty(col.ThumbnailUrl)) col.ThumbnailUrl = JsonUtil.GetString(o, "cover");
+                        col.UserName = userName ?? "";
+                        if (!string.IsNullOrEmpty(col.FolderId)) list.Add(col);
+                    }
+                }
+            }
+            catch { }
+            return list;
+        }
+
+        public async Task<List<GifItem>> GetCollectionGifsAsync(string userName, string folderId, int page = 1, int count = 30)
+        {
+            int p = ClampPage(page);
+            int c = ClampCount(count);
+            string path = "/users/" + Uri.EscapeDataString((userName ?? "").Trim()) + "/collections/" +
+                          Uri.EscapeDataString((folderId ?? "").Trim()) + "/gifs?count=" + c + "&page=" + p;
+            JsonObject root = await GetJsonAsync(path);
+            return ParseGifList(root);
+        }
+
+        public async Task<List<NicheItem>> GetNichesSortedAsync(string nicheOrder, int page = 1, int count = 30)
+        {
+            string ord = string.IsNullOrWhiteSpace(nicheOrder) ? "subscribers" : nicheOrder.Trim().ToLowerInvariant();
+            if (ord == "subscribers")
+            {
+                try
+                {
+                    return await GetNichesAsync(page, count);
+                }
+                catch { }
+            }
+            List<NicheItem> list = new List<NicheItem>();
+            int p = ClampPage(page);
+            int c = ClampCount(count);
+            try
+            {
+                string path = "/niches/search?order=" + Uri.EscapeDataString(ord) + "&count=" + c + "&page=" + p;
+                JsonObject root = await GetJsonAsync(path);
+                JsonArray arr = JsonUtil.GetArray(root, "niches");
+                if (arr != null)
+                {
+                    for (int i = 0; i < arr.Count; i++)
+                    {
+                        if (arr[i].ValueType != JsonValueType.Object) continue;
+                        JsonObject o = arr[i].GetObject();
+                        NicheItem n = new NicheItem();
+                        n.Id = JsonUtil.GetString(o, "id");
+                        n.Name = JsonUtil.GetString(o, "name", n.Id);
+                        n.Description = JsonUtil.GetString(o, "description");
+                        n.Subscribers = (long)JsonUtil.GetDouble(o, "subscribers", 0);
+                        n.GifsCount = (long)JsonUtil.GetDouble(o, "gifs", 0);
+                        n.ThumbnailUrl = JsonUtil.GetString(o, "thumbnail");
+                        if (!string.IsNullOrEmpty(n.Id)) list.Add(n);
+                    }
+                }
+            }
+            catch { }
+            if (list.Count == 0)
+            {
+                list = await GetNichesAsync(page, count);
+                if (ord == "posts") list = list.OrderByDescending(x => x.GifsCount).ToList();
+                else if (ord == "alphabetical_asc") list = list.OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            }
+            return list;
+        }
+
+        public async Task<List<CreatorProfile>> GetCreatorsSortedAsync(string order, bool verifiedOnly, int page = 1, int count = 30)
+        {
+            List<CreatorProfile> list = new List<CreatorProfile>();
+            string ord = string.IsNullOrWhiteSpace(order) ? "trending" : order.Trim().ToLowerInvariant();
+            try
+            {
+                string path = "/creators/search/best?order=" + Uri.EscapeDataString(ord) + "&count=" + count + "&page=" + page +
+                              (verifiedOnly ? "&verified=y" : "");
+                JsonObject root = await GetJsonAsync(path);
+                JsonArray arr = JsonUtil.GetArray(root, "items") ?? JsonUtil.GetArray(root, "creators") ?? JsonUtil.GetArray(root, "users");
+                if (arr != null)
+                {
+                    for (int i = 0; i < arr.Count; i++)
+                    {
+                        if (arr[i].ValueType != JsonValueType.Object) continue;
+                        JsonObject o = arr[i].GetObject();
+                        CreatorProfile p = new CreatorProfile();
+                        p.UserName = JsonUtil.GetString(o, "username");
+                        if (string.IsNullOrEmpty(p.UserName)) p.UserName = JsonUtil.GetString(o, "userName");
+                        p.Name = JsonUtil.GetString(o, "name", p.UserName);
+                        p.Description = JsonUtil.GetString(o, "description");
+                        p.Followers = (long)JsonUtil.GetDouble(o, "followers", 0);
+                        p.GifsCount = (long)JsonUtil.GetDouble(o, "gifs", 0);
+                        p.Views = (long)JsonUtil.GetDouble(o, "views", 0);
+                        p.Verified = JsonUtil.GetBool(o, "verified", false);
+                        p.ProfileImageUrl = JsonUtil.GetString(o, "profileImageUrl");
+                        if (!string.IsNullOrEmpty(p.UserName) && (!verifiedOnly || p.Verified)) list.Add(p);
+                    }
+                }
+            }
+            catch { }
+
+            if (list.Count == 0)
+            {
+                list = await GetTrendingCreatorsAsync(page, count);
+                if (verifiedOnly) list = list.Where(c => c.Verified).ToList();
+                if (ord == "top" || ord == "views") list = list.OrderByDescending(c => c.Views).ToList();
+            }
+            return list;
+        }
+
         public string LastResolvedTagQuery { get; private set; }
 
         public async Task<List<string>> GetTrendingTagsAsync(CancellationToken ct = default(CancellationToken))
@@ -268,8 +505,16 @@ namespace RedViewW10M.Services
 
             try
             {
-                string path = "/tags/suggest?query=" + Uri.EscapeDataString(clean);
-                JsonObject root = await GetJsonAsync(path, ct);
+                JsonObject root = null;
+                try
+                {
+                    root = await GetJsonAsync("/search/suggest?query=" + Uri.EscapeDataString(clean), ct);
+                }
+                catch (OperationCanceledException) { throw; }
+                catch
+                {
+                    root = await GetJsonAsync("/tags/suggest?query=" + Uri.EscapeDataString(clean), ct);
+                }
                 JsonArray arr = JsonUtil.GetArray(root, "tags") ?? JsonUtil.GetArray(root, "suggestions");
                 if (arr != null)
                 {
@@ -1219,6 +1464,8 @@ namespace RedViewW10M.Services
             g.HasAudio = JsonUtil.GetBool(obj, "hasAudio", false);
             g.Verified = JsonUtil.GetBool(obj, "verified", false);
             g.CreateDate = (long)JsonUtil.GetDouble(obj, "createDate", 0);
+            g.GalleryId = JsonUtil.GetString(obj, "gallery");
+            int typeNum = (int)JsonUtil.GetDouble(obj, "type", 1);
 
             JsonObject urls = JsonUtil.GetObject(obj, "urls");
             if (urls != null)
@@ -1230,6 +1477,8 @@ namespace RedViewW10M.Services
                 if (string.IsNullOrEmpty(g.PosterUrl))
                     g.PosterUrl = JsonUtil.GetString(urls, "vthumbnail");
             }
+            bool hdIsImg = !string.IsNullOrEmpty(g.HdUrl) && (g.HdUrl.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) || g.HdUrl.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase) || g.HdUrl.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || g.HdUrl.EndsWith(".webp", StringComparison.OrdinalIgnoreCase));
+            g.IsImage = (typeNum == 2) || hdIsImg || (!string.IsNullOrEmpty(g.GalleryId)) || (g.Duration <= 0.01 && string.IsNullOrEmpty(g.SdUrl) && !string.IsNullOrEmpty(g.BestThumbUrl));
 
             JsonArray tags = JsonUtil.GetArray(obj, "tags");
             if (tags != null)
