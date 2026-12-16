@@ -16,21 +16,15 @@
         <Border x:Name="TopBarBorder" Grid.Row="0" Background="#000000" BorderBrush="Transparent" BorderThickness="0">
             <StackPanel>
                 <!-- Website-Parity Top Bar with Metro Layer: Hamburger Menu + Zune Brand + Quick Search + Count -->
-                <Grid x:Name="BrandBarGrid" Margin="8,6,10,0">
+                <Grid x:Name="BrandBarGrid" Margin="10,6,10,0">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
-                    <!-- Left Hamburger Menu Button -->
-                    <Button x:Name="HamburgerMenuBtn" Grid.Column="0" Background="Transparent" BorderThickness="0" Padding="6,4" Margin="0,0,6,0" Click="HamburgerMenu_Click">
-                        <TextBlock Text="&#xE700;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="#FFFFFF" VerticalAlignment="Center" />
-                    </Button>
-
                     <!-- Metro Documentary Viewfinder Emblem + Uppercase Tracked Wordmark -->
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                         <Border x:Name="BrandMarkBorder" Width="18" Height="16" BorderBrush="Transparent" BorderThickness="0" Background="Transparent" Margin="0,0,8,0" VerticalAlignment="Center" Padding="2,2">
                             <Grid>
                                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left" Width="8">
@@ -48,9 +42,9 @@
                         </StackPanel>
                     </StackPanel>
 
-                    <!-- Right Quick Search Icon Button -->
-                    <Button x:Name="TopQuickSearchBtn" Grid.Column="3" Background="Transparent" BorderThickness="0" Padding="6,4" Click="NavSearch_Click">
-                        <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#FFFFFF" VerticalAlignment="Center" />
+                    <!-- Discreet Lock Now Icon (visible only when App Lock is enabled) -->
+                    <Button x:Name="DrawerLockNowBtn" Grid.Column="2" Background="Transparent" BorderThickness="0" Padding="6,4" Visibility="Collapsed" Click="DrawerLockNow_Click">
+                        <TextBlock Text="&#xE72E;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#D61A33" VerticalAlignment="Center" />
                     </Button>
                 </Grid>
 
@@ -627,93 +621,20 @@
                         </Button>
                     </Grid>
 
-                    <TextBlock x:Name="SettingsStatusTxt" Text="RedView Metro for Windows 10 Mobile v0.0.11.0" FontSize="11" Foreground="#8C8C98" TextWrapping="Wrap" Margin="0,4,0,0" />
+                    <TextBlock x:Name="SettingsStatusTxt" Text="RedView Metro for Windows 10 Mobile v0.0.11.4" FontSize="11" Foreground="#8C8C98" TextWrapping="Wrap" Margin="0,4,0,0" />
                 </StackPanel>
             </ScrollViewer>
         </Grid>
 
-        <!-- AUTHENTIC WINDOWS PHONE / LUMIA BOTTOM COMMANDBAR + EXPANDABLE SECONDARY DRAWER -->
+        <!-- CLEAN METRO BOTTOM ACTION BAR (Search, Sort, Layout, Refresh) -->
         <Border x:Name="BottomNavBorder" Grid.Row="2" Background="#CC000000" BorderBrush="Transparent" BorderThickness="0">
             <StackPanel>
-                <!-- Expandable Metro AppBar Secondary Hub Drawer (opened via •••) -->
-                <StackPanel x:Name="CommandDrawerPanel" Visibility="Collapsed" Padding="14,10,14,6">
-                    <TextBlock Text="HUBS" FontSize="9" FontWeight="Bold" CharacterSpacing="140" Foreground="#7A7A86" Margin="0,0,0,6" />
-
-                    <Button Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="PivotForYou_Click">
-                        <StackPanel Orientation="Horizontal" Margin="0,5">
-                            <Border x:Name="DrawerForYouBar" Width="3" Height="18" Background="#D61A33" Margin="0,0,10,0" />
-                            <TextBlock x:Name="DrawerForYouTxt" Text="for you" FontSize="19" FontWeight="Light" Foreground="#FFFFFF" />
-                        </StackPanel>
-                    </Button>
-
-                    <Button Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="PivotFollowing_Click">
-                        <StackPanel Orientation="Horizontal" Margin="0,5">
-                            <Border x:Name="DrawerFollowingBar" Width="3" Height="18" Background="Transparent" Margin="0,0,10,0" />
-                            <TextBlock x:Name="DrawerFollowingTxt" Text="following" FontSize="19" FontWeight="Light" Foreground="#B4B4C2" />
-                        </StackPanel>
-                    </Button>
-
-                    <Button Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="PivotImages_Click">
-                        <StackPanel Orientation="Horizontal" Margin="0,5">
-                            <Border x:Name="DrawerImagesBar" Width="3" Height="18" Background="Transparent" Margin="0,0,10,0" />
-                            <TextBlock x:Name="DrawerImagesTxt" Text="images" FontSize="19" FontWeight="Light" Foreground="#B4B4C2" />
-                        </StackPanel>
-                    </Button>
-
-                    <Button Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="PivotNiches_Click">
-                        <StackPanel Orientation="Horizontal" Margin="0,5">
-                            <Border x:Name="DrawerNichesBar" Width="3" Height="18" Background="Transparent" Margin="0,0,10,0" />
-                            <TextBlock x:Name="DrawerNichesTxt" Text="niches" FontSize="19" FontWeight="Light" Foreground="#B4B4C2" />
-                        </StackPanel>
-                    </Button>
-
-                    <Button Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="PivotCreators_Click">
-                        <StackPanel Orientation="Horizontal" Margin="0,5">
-                            <Border x:Name="DrawerCreatorsBar" Width="3" Height="18" Background="Transparent" Margin="0,0,10,0" />
-                            <TextBlock x:Name="DrawerCreatorsTxt" Text="creators" FontSize="19" FontWeight="Light" Foreground="#B4B4C2" />
-                        </StackPanel>
-                    </Button>
-
-                    <Button Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="PivotSaved_Click">
-                        <StackPanel Orientation="Horizontal" Margin="0,5">
-                            <Border x:Name="DrawerSavedBar" Width="3" Height="18" Background="Transparent" Margin="0,0,10,0" />
-                            <TextBlock x:Name="DrawerSavedTxt" Text="saved" FontSize="19" FontWeight="Light" Foreground="#B4B4C2" />
-                        </StackPanel>
-                    </Button>
-
-                    <Button Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="PivotHistory_Click">
-                        <StackPanel Orientation="Horizontal" Margin="0,5">
-                            <Border x:Name="DrawerHistoryBar" Width="3" Height="18" Background="Transparent" Margin="0,0,10,0" />
-                            <TextBlock x:Name="DrawerHistoryTxt" Text="history" FontSize="19" FontWeight="Light" Foreground="#B4B4C2" />
-                        </StackPanel>
-                    </Button>
-
-                    <Button Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="PivotSettings_Click">
-                        <StackPanel Orientation="Horizontal" Margin="0,5">
-                            <Border x:Name="DrawerSettingsBar" Width="3" Height="18" Background="Transparent" Margin="0,0,10,0" />
-                            <TextBlock x:Name="DrawerSettingsTxt" Text="settings" FontSize="19" FontWeight="Light" Foreground="#B4B4C2" />
-                        </StackPanel>
-                    </Button>
-
-                    <Button x:Name="DrawerLockNowBtn" Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Visibility="Collapsed" Click="DrawerLockNow_Click">
-                        <StackPanel Orientation="Horizontal" Margin="0,5">
-                            <Border Width="3" Height="18" Background="#D61A33" Margin="0,0,10,0" />
-                            <TextBlock Text="&#xE72E;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#D61A33" VerticalAlignment="Center" Margin="0,0,8,0" />
-                            <TextBlock Text="lock now" FontSize="19" FontWeight="Light" Foreground="#FFFFFF" />
-                        </StackPanel>
-                    </Button>
-
-                    <Border Height="1" Background="#1F1F26" Margin="0,6,0,0" />
-                </StackPanel>
-
-                <!-- Primary Windows Phone AppBar Actions Row (Search, Sort, Layout, Refresh, •••) -->
                 <Grid Height="48">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="46" />
                     </Grid.ColumnDefinitions>
 
                     <!-- Search -->
@@ -752,10 +673,6 @@
                         </StackPanel>
                     </Button>
 
-                    <!-- Classic Windows Phone ••• More Drawer Toggle -->
-                    <Button x:Name="CommandDrawerBtn" Grid.Column="4" Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Stretch" Click="CommandDrawerToggle_Click">
-                        <TextBlock x:Name="MoreDrawerIcon" Text="&#xE712;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Button>
                 </Grid>
             </StackPanel>
         </Border>
@@ -804,7 +721,6 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
                     <Button Grid.Column="0" Background="Transparent" BorderThickness="0" Padding="0" Click="ClosePlayer_Click">
@@ -836,13 +752,7 @@
                         </Border>
                     </Button>
 
-                    <Button Grid.Column="5" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,6,0" Click="ToggleOrientation_Click">
-                        <Border x:Name="PlayerRotateBorder" Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Width="34" Height="34">
-                            <TextBlock Text="&#xE7AD;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                    </Button>
-
-                    <Button Grid.Column="6" Background="Transparent" BorderThickness="0" Padding="0" Click="OpenTagsSheet_Click">
+                    <Button Grid.Column="5" Background="Transparent" BorderThickness="0" Padding="0" Click="OpenTagsSheet_Click">
                         <Border Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Width="34" Height="34">
                             <TextBlock Text="&#xE8EC;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
@@ -1021,86 +931,6 @@
                     </Grid>
                 </Border>
             </Grid>
-        </Grid>
-
-        <!-- LEFT HAMBURGER NAVIGATION DRAWER (WEBSITE STRUCTURE + METRO UI LAYER) -->
-        <Grid x:Name="HamburgerDrawerOverlay" Grid.RowSpan="3" Visibility="Collapsed">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="268" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <Border Grid.Column="0" Background="#FF0A0A0D" BorderBrush="#FF24242E" BorderThickness="0,0,1,0">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="14,14,14,24">
-                        <Grid Margin="0,0,0,14">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <StackPanel Width="14" Margin="0,0,8,0" VerticalAlignment="Center">
-                                    <Border Height="2" Background="#8C0C1F" Margin="0,0,0,1" />
-                                    <Border Height="2" Background="#D61A33" Margin="0,0,2,1" />
-                                    <Border Height="2" Background="#F8697B" Margin="0,0,4,1" />
-                                    <Border Height="2" Background="#FF8FA0" Margin="0,0,6,0" />
-                                </StackPanel>
-                                <TextBlock Text="REDVIEW" FontSize="13" FontWeight="Bold" CharacterSpacing="180" Foreground="#FFFFFF" VerticalAlignment="Center" />
-                            </StackPanel>
-                            <Button Grid.Column="1" Background="Transparent" BorderThickness="0" Padding="6,4" Click="HamburgerClose_Click">
-                                <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#B4B4C2" />
-                            </Button>
-                        </Grid>
-
-                        <TextBlock Text="FEEDS" FontSize="9" FontWeight="Bold" CharacterSpacing="140" Foreground="#D61A33" Margin="0,2,0,6" />
-                        <Button Background="Transparent" BorderThickness="0" Padding="4,7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="HamNavFeed_Click" Tag="ForYou|trending">
-                            <TextBlock Text="For You (Trending)" FontSize="17" FontWeight="Light" Foreground="#FFFFFF" />
-                        </Button>
-                        <Button Background="Transparent" BorderThickness="0" Padding="4,7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="HamNavFeed_Click" Tag="Following|latest">
-                            <TextBlock Text="Following" FontSize="17" FontWeight="Light" Foreground="#FFFFFF" />
-                        </Button>
-                        <Button Background="Transparent" BorderThickness="0" Padding="4,7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="HamNavFeed_Click" Tag="Images|trending">
-                            <TextBlock Text="Images &amp; Galleries" FontSize="17" FontWeight="Light" Foreground="#FFFFFF" />
-                        </Button>
-                        <Button Background="Transparent" BorderThickness="0" Padding="4,7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="HamNavFeed_Click" Tag="ForYou|latest">
-                            <TextBlock Text="Latest / New" FontSize="17" FontWeight="Light" Foreground="#D0D0DC" />
-                        </Button>
-                        <Button Background="Transparent" BorderThickness="0" Padding="4,7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="HamNavFeed_Click" Tag="ForYou|top7">
-                            <TextBlock Text="Top This Week" FontSize="17" FontWeight="Light" Foreground="#D0D0DC" />
-                        </Button>
-                        <Button Background="Transparent" BorderThickness="0" Padding="4,7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="HamNavFeed_Click" Tag="ForYou|top28">
-                            <TextBlock Text="Top This Month" FontSize="17" FontWeight="Light" Foreground="#D0D0DC" />
-                        </Button>
-                        <Button Background="Transparent" BorderThickness="0" Padding="4,7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="HamNavFeed_Click" Tag="ForYou|best">
-                            <TextBlock Text="Top All Time" FontSize="17" FontWeight="Light" Foreground="#D0D0DC" />
-                        </Button>
-
-                        <Border Height="1" Background="#1D1D24" Margin="0,10,0,10" />
-                        <TextBlock Text="DISCOVER" FontSize="9" FontWeight="Bold" CharacterSpacing="140" Foreground="#D61A33" Margin="0,0,0,6" />
-                        <Button Background="Transparent" BorderThickness="0" Padding="4,7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="HamNavPivot_Click" Tag="Search">
-                            <TextBlock Text="Search &amp; Trending Tags" FontSize="17" FontWeight="Light" Foreground="#FFFFFF" />
-                        </Button>
-                        <Button Background="Transparent" BorderThickness="0" Padding="4,7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="HamNavPivot_Click" Tag="Niches">
-                            <TextBlock Text="Niches" FontSize="17" FontWeight="Light" Foreground="#FFFFFF" />
-                        </Button>
-                        <Button Background="Transparent" BorderThickness="0" Padding="4,7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="HamNavPivot_Click" Tag="Creators">
-                            <TextBlock Text="Creators" FontSize="17" FontWeight="Light" Foreground="#FFFFFF" />
-                        </Button>
-
-                        <Border Height="1" Background="#1D1D24" Margin="0,10,0,10" />
-                        <TextBlock Text="LIBRARY &amp; APP" FontSize="9" FontWeight="Bold" CharacterSpacing="140" Foreground="#D61A33" Margin="0,0,0,6" />
-                        <Button Background="Transparent" BorderThickness="0" Padding="4,7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="HamNavPivot_Click" Tag="Saved">
-                            <TextBlock Text="Saved / Likes" FontSize="17" FontWeight="Light" Foreground="#FFFFFF" />
-                        </Button>
-                        <Button Background="Transparent" BorderThickness="0" Padding="4,7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="HamNavPivot_Click" Tag="History">
-                            <TextBlock Text="Watch History" FontSize="17" FontWeight="Light" Foreground="#FFFFFF" />
-                        </Button>
-                        <Button Background="Transparent" BorderThickness="0" Padding="4,7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="HamNavPivot_Click" Tag="Settings">
-                            <TextBlock Text="Settings &amp; App Lock" FontSize="17" FontWeight="Light" Foreground="#FFFFFF" />
-                        </Button>
-                    </StackPanel>
-                </ScrollViewer>
-            </Border>
-            <Border Grid.Column="1" Background="#AA000000" Tapped="HamburgerBackdrop_Tapped" />
         </Grid>
 
         <!-- WEBSITE SORT SUBMENU SHEET -->
@@ -1312,7 +1142,6 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <Button Grid.Column="0" Background="Transparent" BorderThickness="0" Padding="0" Click="CloseImgViewer_Click">
                         <Border Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Width="36" Height="34">
@@ -1320,22 +1149,17 @@
                         </Border>
                     </Button>
                     <TextBlock x:Name="ImgViewerCounterTxt" Grid.Column="1" Text="1 / 1" FontSize="12" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center" HorizontalAlignment="Center" />
-                    <Button Grid.Column="2" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,6,0" Click="ToggleOrientation_Click">
-                        <Border Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Width="36" Height="34">
-                            <TextBlock Text="&#xE7AD;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                    </Button>
-                    <Button Grid.Column="3" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,6,0" Click="ImgViewerFav_Click">
+                    <Button Grid.Column="2" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,6,0" Click="ImgViewerFav_Click">
                         <Border x:Name="ImgViewerFavBorder" Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Width="36" Height="34">
                             <TextBlock x:Name="ImgViewerFavIcon" Text="&#xEB51;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                     </Button>
-                    <Button Grid.Column="4" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,6,0" Click="ImgViewerSave_Click">
+                    <Button Grid.Column="3" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,6,0" Click="ImgViewerSave_Click">
                         <Border Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Width="36" Height="34">
                             <TextBlock Text="&#xE74E;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                     </Button>
-                    <Button Grid.Column="5" Background="Transparent" BorderThickness="0" Padding="0" Click="ImgViewerOpenWeb_Click">
+                    <Button Grid.Column="4" Background="Transparent" BorderThickness="0" Padding="0" Click="ImgViewerOpenWeb_Click">
                         <Border Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Width="36" Height="34">
                             <TextBlock Text="&#xE72D;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>

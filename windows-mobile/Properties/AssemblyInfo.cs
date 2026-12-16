@@ -9,6 +9,6 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyCopyright("Copyright © 2026")]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
-[assembly: AssemblyVersion("0.0.11.2")]
-[assembly: AssemblyFileVersion("0.0.11.2")]
+[assembly: AssemblyVersion("0.0.11.4")]
+[assembly: AssemblyFileVersion("0.0.11.4")]
 [assembly: ComVisible(false)]

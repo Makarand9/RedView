@@ -20,7 +20,6 @@ using Windows.System.Display;
 using Windows.Foundation;
 using Windows.UI;
 using Windows.UI.Core;
-using Windows.Graphics.Display;
 using Windows.UI.ViewManagement;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
@@ -52,8 +51,6 @@ namespace RedViewW10M
         private string _creatorsSortOrder = "trending"; // trending, views
         private bool _creatorsVerifiedOnly = false;
         private string _searchMediaType = "g"; // g, i, all
-        private bool _isManualLandscape = false;
-        private DisplayInformation _displayInfo;
         private List<GifItem> _imgViewerItems = new List<GifItem>();
         private int _imgViewerIndex = 0;
         private string _contextValue = "";
@@ -155,20 +152,6 @@ namespace RedViewW10M
         {
             if (_isInitialized) return;
             _isInitialized = true;
-            try
-            {
-                _displayInfo = DisplayInformation.GetForCurrentView();
-                _displayInfo.OrientationChanged += (s2, e2) =>
-                {
-                    var t = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
-                    {
-                        ApplyOrientationLayout();
-                        if (_isInitialized && (IsFeedPivot(_activePivot) || _contextMode != "None") && !_isPlayerOpen && _currentItems.Count > 0)
-                            RenderFeedItems();
-                    });
-                };
-            }
-            catch { }
             ApplyOrientationLayout();
             var tSb = UpdateStatusBarAsync(false);
             UpdateLiveTile();
@@ -372,7 +355,7 @@ namespace RedViewW10M
 
         private void MainPage_SizeChanged(object sender, SizeChangedEventArgs e)
         {
-            ApplyOrientationLayout();
+            ApplyOrientationLayout(e.NewSize.Width > e.NewSize.Height);
             if (_isInitialized && (IsFeedPivot(_activePivot) || _contextMode != "None") && !_isPlayerOpen && _currentItems.Count > 0)
             {
                 RenderFeedItems();
@@ -386,11 +369,11 @@ namespace RedViewW10M
             return w > h + 20;
         }
 
-        private void ApplyOrientationLayout()
+        private void ApplyOrientationLayout(bool? forcedLandscape = null)
         {
             try
             {
-                bool landscape = IsLandscapeView();
+                bool landscape = forcedLandscape.HasValue ? forcedLandscape.Value : IsLandscapeView();
                 double pivotFont = landscape ? 22.0 : 36.0;
                 TextBlock[] pivots = new TextBlock[]
                 {
@@ -419,29 +402,7 @@ namespace RedViewW10M
             catch { }
         }
 
-        private void ToggleOrientation_Click(object sender, RoutedEventArgs e)
-        {
-            try
-            {
-                if (IsLandscapeView() || _isManualLandscape)
-                {
-                    _isManualLandscape = false;
-                    DisplayInformation.AutoRotationPreferences = DisplayOrientations.None;
-                    ShowToast("Auto-rotate enabled");
-                }
-                else
-                {
-                    _isManualLandscape = true;
-                    DisplayInformation.AutoRotationPreferences = DisplayOrientations.Landscape | DisplayOrientations.LandscapeFlipped;
-                    ShowToast("Locked Horizontal — tap again for Auto-Rotate");
-                }
-                ApplyOrientationLayout();
-            }
-            catch
-            {
-                ShowToast("Rotate device for horizontal mode");
-            }
-        }
+
 
 
         private async Task UpdateStatusBarAsync(bool hideForFullscreen)
@@ -542,18 +503,6 @@ namespace RedViewW10M
                 e.Handled = true;
                 return;
             }
-            if (HamburgerDrawerOverlay.Visibility == Visibility.Visible)
-            {
-                HamburgerDrawerOverlay.Visibility = Visibility.Collapsed;
-                e.Handled = true;
-                return;
-            }
-            if (CommandDrawerPanel.Visibility == Visibility.Visible)
-            {
-                CommandDrawerPanel.Visibility = Visibility.Collapsed;
-                e.Handled = true;
-                return;
-            }
             if (TagsSheetOverlay.Visibility == Visibility.Visible)
             {
                 TagsSheetOverlay.Visibility = Visibility.Collapsed;
@@ -604,7 +553,6 @@ namespace RedViewW10M
             LayoutCycleTxt.Foreground = _palette.TextSecondaryBrush;
             RefreshFeedIcon.Foreground = _palette.TextPrimaryBrush;
             RefreshFeedTxt.Foreground = _palette.TextSecondaryBrush;
-            MoreDrawerIcon.Foreground = _palette.TextPrimaryBrush;
             LoadMoreBorder.Background = _palette.SurfaceBrush;
             LoadMoreBorder.BorderBrush = _palette.BorderBrush;
             LoadMoreTxt.Foreground = _palette.TextPrimaryBrush;
@@ -652,7 +600,6 @@ namespace RedViewW10M
         // ==================== METRO PIVOT & COMMAND BAR ====================
         private async Task SwitchPivotAsync(string pivot, bool reloadFeed)
         {
-            CommandDrawerPanel.Visibility = Visibility.Collapsed;
             _activePivot = pivot;
             if (!IsFeedPivot(pivot))
             {
@@ -768,27 +715,6 @@ namespace RedViewW10M
             NavSearchTxt.Foreground = searchActive ? _palette.TextPrimaryBrush : _palette.TextSecondaryBrush;
             NavSearchLine.Background = searchActive ? _palette.AccentBrush : new SolidColorBrush(Colors.Transparent);
 
-            SetDrawerItem(DrawerForYouTxt, DrawerForYouBar, noContext && _activePivot == "ForYou");
-            SetDrawerItem(DrawerFollowingTxt, DrawerFollowingBar, noContext && _activePivot == "Following");
-            SetDrawerItem(DrawerImagesTxt, DrawerImagesBar, noContext && _activePivot == "Images");
-            SetDrawerItem(DrawerNichesTxt, DrawerNichesBar, _contextMode == "Niche" || (noContext && _activePivot == "Niches"));
-            SetDrawerItem(DrawerCreatorsTxt, DrawerCreatorsBar, _contextMode == "Creator" || (noContext && _activePivot == "Creators"));
-            SetDrawerItem(DrawerSavedTxt, DrawerSavedBar, noContext && _activePivot == "Saved");
-            SetDrawerItem(DrawerHistoryTxt, DrawerHistoryBar, noContext && _activePivot == "History");
-            SetDrawerItem(DrawerSettingsTxt, DrawerSettingsBar, noContext && _activePivot == "Settings");
-        }
-
-        private void SetDrawerItem(TextBlock txt, Border bar, bool active)
-        {
-            txt.Foreground = active ? _palette.TextPrimaryBrush : _palette.TextSecondaryBrush;
-            bar.Background = active ? _palette.AccentBrush : new SolidColorBrush(Colors.Transparent);
-        }
-
-        private void CommandDrawerToggle_Click(object sender, RoutedEventArgs e)
-        {
-            CommandDrawerPanel.Visibility = CommandDrawerPanel.Visibility == Visibility.Visible
-                ? Visibility.Collapsed
-                : Visibility.Visible;
         }
 
         private void UpdateTopControlsUI()
@@ -935,8 +861,6 @@ namespace RedViewW10M
                 return;
             }
 
-            CommandDrawerPanel.Visibility = Visibility.Collapsed;
-            HamburgerDrawerOverlay.Visibility = Visibility.Collapsed;
             SortMenuOverlay.Visibility = SortMenuOverlay.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
         }
 
@@ -962,48 +886,7 @@ namespace RedViewW10M
             }
         }
 
-        private void HamburgerMenu_Click(object sender, RoutedEventArgs e)
-        {
-            CommandDrawerPanel.Visibility = Visibility.Collapsed;
-            SortMenuOverlay.Visibility = Visibility.Collapsed;
-            HamburgerDrawerOverlay.Visibility = HamburgerDrawerOverlay.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
-        }
 
-        private void HamburgerClose_Click(object sender, RoutedEventArgs e)
-        {
-            HamburgerDrawerOverlay.Visibility = Visibility.Collapsed;
-        }
-
-        private void HamburgerBackdrop_Tapped(object sender, TappedRoutedEventArgs e)
-        {
-            HamburgerDrawerOverlay.Visibility = Visibility.Collapsed;
-        }
-
-        private async void HamNavFeed_Click(object sender, RoutedEventArgs e)
-        {
-            HamburgerDrawerOverlay.Visibility = Visibility.Collapsed;
-            Button btn = sender as Button;
-            string raw = btn != null ? (btn.Tag as string) : "ForYou|trending";
-            string[] parts = (raw ?? "ForYou|trending").Split('|');
-            string pivot = parts.Length > 0 ? parts[0] : "ForYou";
-            string sort = parts.Length > 1 ? parts[1] : "trending";
-            _contextMode = "None";
-            _store.Data.Settings.SortOrder = sort;
-            await _store.SaveAsync();
-            UpdateTopControlsUI();
-            await SwitchPivotAsync(pivot, true);
-        }
-
-        private async void HamNavPivot_Click(object sender, RoutedEventArgs e)
-        {
-            HamburgerDrawerOverlay.Visibility = Visibility.Collapsed;
-            Button btn = sender as Button;
-            string pivot = btn != null ? (btn.Tag as string) : "ForYou";
-            if (string.IsNullOrEmpty(pivot)) pivot = "ForYou";
-            if (pivot == "ForYou" || pivot == "Following" || pivot == "Saved") _contextMode = "None";
-            bool reload = pivot == "ForYou" || pivot == "Following" || pivot == "Saved";
-            await SwitchPivotAsync(pivot, reload);
-        }
 
         private async void ContextSubTab_Click(object sender, RoutedEventArgs e)
         {
@@ -1445,7 +1328,6 @@ namespace RedViewW10M
 
             if (_isPlayerOpen) ClosePlayer();
             TagsSheetOverlay.Visibility = Visibility.Collapsed;
-            CommandDrawerPanel.Visibility = Visibility.Collapsed;
             SearchSuggestSection.Visibility = Visibility.Collapsed;
 
             _store.RecordSearch(clean);
@@ -1548,7 +1430,6 @@ namespace RedViewW10M
             if (niche == null || string.IsNullOrEmpty(niche.Id)) return;
             if (_isPlayerOpen) ClosePlayer();
             TagsSheetOverlay.Visibility = Visibility.Collapsed;
-            CommandDrawerPanel.Visibility = Visibility.Collapsed;
             _contextMode = "Niche";
             _contextValue = niche.Id;
             _contextTitle = niche.Name;
@@ -4309,7 +4190,6 @@ namespace RedViewW10M
 
         private void OpenAppLock(string mode, string forceMethod = null)
         {
-            CommandDrawerPanel.Visibility = Visibility.Collapsed;
             _appLockMode = mode;
             _pinEntry = "";
             _patternPoints.Clear();
