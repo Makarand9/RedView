@@ -53,6 +53,7 @@ namespace RedViewW10M
         private bool _creatorsVerifiedOnly = false;
         private string _searchMediaType = "g"; // g, i, all
         private bool _isManualLandscape = false;
+        private DisplayInformation _displayInfo;
         private List<GifItem> _imgViewerItems = new List<GifItem>();
         private int _imgViewerIndex = 0;
         private string _contextValue = "";
@@ -156,9 +157,8 @@ namespace RedViewW10M
             _isInitialized = true;
             try
             {
-                DisplayInformation di = DisplayInformation.GetForCurrentView();
-                DisplayInformation.AutoRotationPreferences = DisplayOrientations.None;
-                di.OrientationChanged += (s2, e2) =>
+                _displayInfo = DisplayInformation.GetForCurrentView();
+                _displayInfo.OrientationChanged += (s2, e2) =>
                 {
                     var t = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
                     {
@@ -414,12 +414,7 @@ namespace RedViewW10M
                 {
                     PlayerRightColA.Margin = landscape ? new Thickness(0, 0, 6, 0) : new Thickness(0);
                 }
-                if (TopRotateIcon != null)
-                {
-                    TopRotateIcon.Foreground = (_isManualLandscape || landscape)
-                        ? _palette.AccentBrush
-                        : new SolidColorBrush(Color.FromArgb(255, 180, 180, 194));
-                }
+
             }
             catch { }
         }
@@ -593,12 +588,12 @@ namespace RedViewW10M
             this.Background = _palette.BackgroundBrush;
             RootGrid.Background = _palette.BackgroundBrush;
             TopBarBorder.Background = _palette.BackgroundBrush;
-            TopBarBorder.BorderBrush = _palette.BorderBrush;
+            TopBarBorder.BorderBrush = new SolidColorBrush(Colors.Transparent);
             BottomNavBorder.Background = _palette.SurfaceBrush;
-            BottomNavBorder.BorderBrush = _palette.BorderBrush;
+            BottomNavBorder.BorderBrush = new SolidColorBrush(Colors.Transparent);
             BrandWordmarkTxt.Foreground = _palette.AccentBrush;
-            if (BrandMarkBorder != null) BrandMarkBorder.BorderBrush = _palette.AccentBrush;
-            if (PlayerSimilarBorder != null) PlayerSimilarBorder.BorderBrush = _palette.AccentBrush;
+            if (BrandMarkBorder != null) BrandMarkBorder.BorderBrush = new SolidColorBrush(Colors.Transparent);
+            if (PlayerSimilarBorder != null) PlayerSimilarBorder.BorderBrush = new SolidColorBrush(Colors.Transparent);
             if (ImgViewerGalleryBadgeTxt != null) ImgViewerGalleryBadgeTxt.Foreground = _palette.AccentBrush;
             UpdateContextSubTabHighlights();
             UpdateCreatorMediaTabHighlights();
@@ -1635,8 +1630,7 @@ namespace RedViewW10M
                 _currentItems.Clear();
                 FeedItemsHost.Children.Clear();
                 TagStripPanel.Children.Clear();
-                FeedCountTxt.Text = "";
-                LoadMoreBtn.Visibility = Visibility.Collapsed;
+                    LoadMoreBtn.Visibility = Visibility.Collapsed;
                 try { FeedScrollViewer.ChangeView(0, 0, null, true); } catch { }
                 SetFeedState(true, "LOADING CLIPS...", "Connecting to redgifs.com", false);
             }
@@ -1707,8 +1701,7 @@ namespace RedViewW10M
                     if (_store.Data.Subscriptions.Count == 0)
                     {
                         SetFeedState(false, "NO FOLLOWED CREATORS", "Open the Creators tab or any clip and tap FOLLOW to populate this feed.", false);
-                        FeedCountTxt.Text = "0";
-                        _isLoadingFeed = false;
+                                    _isLoadingFeed = false;
                         return;
                     }
                     fetched = await _api.GetSubscriptionsFeedAsync(_store.Data.Subscriptions, order, _currentPage);
@@ -1792,7 +1785,6 @@ namespace RedViewW10M
                 _currentItems.Add(g);
             }
 
-            FeedCountTxt.Text = _currentItems.Count.ToString();
 
             if (_currentItems.Count == 0)
             {
@@ -1922,7 +1914,7 @@ namespace RedViewW10M
             {
                 Border audioBadge = new Border
                 {
-                    Background = new SolidColorBrush(Color.FromArgb(170, 0, 0, 0)),
+                    Background = new SolidColorBrush(Color.FromArgb(56, 0, 0, 0)),
                     Width = 22,
                     Height = 20,
                     HorizontalAlignment = HorizontalAlignment.Left,
@@ -2491,8 +2483,9 @@ namespace RedViewW10M
         private void UpdatePlayerActionButtons(GifItem item)
         {
             bool fav = _store.IsFavorite(item.Id);
-            PlayerFavBorder.Background = fav ? _palette.AccentBrush : new SolidColorBrush(Color.FromArgb(170, 0, 0, 0));
+            PlayerFavBorder.Background = new SolidColorBrush(Colors.Transparent);
             PlayerFavIcon.Text = fav ? "\uEB52" : "\uEB51";
+            PlayerFavIcon.Foreground = fav ? _palette.AccentBrush : new SolidColorBrush(Colors.White);
 
             bool sub = _store.IsSubscribed(item.UserName);
             PlayerFollowBorder.Background = sub ? _palette.SurfaceAltBrush : _palette.AccentBrush;
@@ -2503,7 +2496,8 @@ namespace RedViewW10M
 
             bool autoScroll = _store.Data.Settings.AutoScroll;
             PlayerLoopTxt.Text = autoScroll ? "AUTO" : "LOOP";
-            PlayerLoopBorder.Background = autoScroll ? _palette.AccentBrush : new SolidColorBrush(Color.FromArgb(170, 0, 0, 0));
+            PlayerLoopBorder.Background = new SolidColorBrush(Colors.Transparent);
+            PlayerLoopTxt.Foreground = autoScroll ? _palette.AccentBrush : new SolidColorBrush(Colors.White);
         }
 
         private async Task LoadMoreForPlayerAsync()

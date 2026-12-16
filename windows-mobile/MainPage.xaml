@@ -13,7 +13,7 @@
         </Grid.RowDefinitions>
 
         <!-- PURE METRO TOP CHROME: ZUNE TRACKED TITLE + BLEEDING OVERSIZED PIVOT + TYPOGRAPHIC FILTER BAR -->
-        <Border x:Name="TopBarBorder" Grid.Row="0" Background="#000000" BorderBrush="#1A1A20" BorderThickness="0,0,0,1">
+        <Border x:Name="TopBarBorder" Grid.Row="0" Background="#000000" BorderBrush="Transparent" BorderThickness="0">
             <StackPanel>
                 <!-- Website-Parity Top Bar with Metro Layer: Hamburger Menu + Zune Brand + Quick Search + Count -->
                 <Grid x:Name="BrandBarGrid" Margin="8,6,10,0">
@@ -21,7 +21,6 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
@@ -32,7 +31,7 @@
 
                     <!-- Metro Documentary Viewfinder Emblem + Uppercase Tracked Wordmark -->
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border x:Name="BrandMarkBorder" Width="18" Height="16" BorderBrush="#D61A33" BorderThickness="1.5" Background="#000000" Margin="0,0,8,0" VerticalAlignment="Center" Padding="2,2">
+                        <Border x:Name="BrandMarkBorder" Width="18" Height="16" BorderBrush="Transparent" BorderThickness="0" Background="Transparent" Margin="0,0,8,0" VerticalAlignment="Center" Padding="2,2">
                             <Grid>
                                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left" Width="8">
                                     <Border Height="1.5" Background="#8C0C1F" Margin="0,0,0,1" />
@@ -49,15 +48,8 @@
                         </StackPanel>
                     </StackPanel>
 
-                    <TextBlock x:Name="FeedCountTxt" Grid.Column="2" Text="" FontSize="10" CharacterSpacing="60" Foreground="#7A7A86" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,8,0" />
-
-                    <!-- Horizontal / Landscape Orientation Toggle -->
-                    <Button x:Name="TopRotateBtn" Grid.Column="3" Background="Transparent" BorderThickness="0" Padding="6,4" Margin="0,0,2,0" Click="ToggleOrientation_Click">
-                        <TextBlock x:Name="TopRotateIcon" Text="&#xE7AD;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#B4B4C2" VerticalAlignment="Center" />
-                    </Button>
-
                     <!-- Right Quick Search Icon Button -->
-                    <Button x:Name="TopQuickSearchBtn" Grid.Column="4" Background="Transparent" BorderThickness="0" Padding="6,4" Click="NavSearch_Click">
+                    <Button x:Name="TopQuickSearchBtn" Grid.Column="3" Background="Transparent" BorderThickness="0" Padding="6,4" Click="NavSearch_Click">
                         <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#FFFFFF" VerticalAlignment="Center" />
                     </Button>
                 </Grid>
@@ -139,7 +131,7 @@
                     </Grid.ColumnDefinitions>
 
                     <Button x:Name="ContextBackBtn" Grid.Column="0" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,10,0" Click="ContextBack_Click">
-                        <Border Background="Transparent" BorderBrush="#44FFFFFF" BorderThickness="1" Width="32" Height="32">
+                        <Border Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Width="32" Height="32">
                             <TextBlock Text="&#xE72B;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                     </Button>
@@ -641,7 +633,7 @@
         </Grid>
 
         <!-- AUTHENTIC WINDOWS PHONE / LUMIA BOTTOM COMMANDBAR + EXPANDABLE SECONDARY DRAWER -->
-        <Border x:Name="BottomNavBorder" Grid.Row="2" Background="#0A0A0D" BorderBrush="#1F1F26" BorderThickness="0,1,0,0">
+        <Border x:Name="BottomNavBorder" Grid.Row="2" Background="#CC000000" BorderBrush="Transparent" BorderThickness="0">
             <StackPanel>
                 <!-- Expandable Metro AppBar Secondary Hub Drawer (opened via •••) -->
                 <StackPanel x:Name="CommandDrawerPanel" Visibility="Collapsed" Padding="14,10,14,6">
@@ -800,7 +792,7 @@
             <Border x:Name="PlayerTopBar" VerticalAlignment="Top" Padding="10,10,10,18">
                 <Border.Background>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                        <GradientStop Color="#D0000000" Offset="0" />
+                        <GradientStop Color="#55000000" Offset="0" />
                         <GradientStop Color="#00000000" Offset="1" />
                     </LinearGradientBrush>
                 </Border.Background>
@@ -816,7 +808,7 @@
                     </Grid.ColumnDefinitions>
 
                     <Button Grid.Column="0" Background="Transparent" BorderThickness="0" Padding="0" Click="ClosePlayer_Click">
-                        <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="36" Height="34">
+                        <Border Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Width="36" Height="34">
                             <TextBlock Text="&#xE72B;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                     </Button>
@@ -824,7 +816,7 @@
                     <TextBlock x:Name="PlayerCounterTxt" Grid.Column="1" Text="1 / 30" FontSize="12" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center" HorizontalAlignment="Center" />
 
                     <Button Grid.Column="2" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,6,0" Click="PlayerToggleAutoScroll_Click">
-                        <Border x:Name="PlayerLoopBorder" Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Padding="8,6">
+                        <Border x:Name="PlayerLoopBorder" Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Padding="8,6">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xE8EE;" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="#FFFFFF" VerticalAlignment="Center" Margin="0,0,4,0" />
                                 <TextBlock x:Name="PlayerLoopTxt" Text="LOOP" FontSize="9" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center" />
@@ -833,25 +825,25 @@
                     </Button>
 
                     <Button Grid.Column="3" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,6,0" Click="PlayerCycleSpeed_Click">
-                        <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Padding="8,6">
+                        <Border Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Padding="8,6">
                             <TextBlock x:Name="PlayerSpeedTxt" Text="1.0x" FontSize="10" FontWeight="Bold" Foreground="#FFFFFF" />
                         </Border>
                     </Button>
 
                     <Button Grid.Column="4" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,6,0" Click="PlayerCycleQuality_Click">
-                        <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Padding="9,6">
+                        <Border Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Padding="9,6">
                             <TextBlock x:Name="PlayerQualityTxt" Text="AUTO" FontSize="10" FontWeight="Bold" Foreground="#FFFFFF" />
                         </Border>
                     </Button>
 
                     <Button Grid.Column="5" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,6,0" Click="ToggleOrientation_Click">
-                        <Border x:Name="PlayerRotateBorder" Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="34" Height="34">
+                        <Border x:Name="PlayerRotateBorder" Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Width="34" Height="34">
                             <TextBlock Text="&#xE7AD;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                     </Button>
 
                     <Button Grid.Column="6" Background="Transparent" BorderThickness="0" Padding="0" Click="OpenTagsSheet_Click">
-                        <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="34" Height="34">
+                        <Border Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Width="34" Height="34">
                             <TextBlock Text="&#xE8EC;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                     </Button>
@@ -864,7 +856,7 @@
                     <!-- Heart / Like / Favorite + Count -->
                     <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,8" Click="PlayerFav_Click">
                         <StackPanel HorizontalAlignment="Center">
-                            <Border x:Name="PlayerFavBorder" Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="42" Height="38">
+                            <Border x:Name="PlayerFavBorder" Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Width="42" Height="38">
                                 <TextBlock x:Name="PlayerFavIcon" Text="&#xEB51;" FontFamily="Segoe MDL2 Assets" FontSize="17" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
                             <TextBlock x:Name="PlayerLikesCountTxt" Text="0" FontSize="9" FontWeight="SemiBold" Foreground="#FFFFFF" HorizontalAlignment="Center" Margin="0,2,0,0" />
@@ -873,7 +865,7 @@
 
                     <!-- Views Count -->
                     <StackPanel HorizontalAlignment="Center" Margin="0,0,0,8">
-                        <Border Background="#88000000" BorderBrush="#26FFFFFF" BorderThickness="1" Width="42" Height="32">
+                        <Border Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Width="42" Height="32">
                             <TextBlock Text="&#xE7B3;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#DDDDDD" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <TextBlock x:Name="PlayerViewsCountTxt" Text="0" FontSize="9" Foreground="#DDDDDD" HorizontalAlignment="Center" Margin="0,2,0,0" />
@@ -881,14 +873,14 @@
 
                     <!-- Sound / Mute -->
                     <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,8" Click="PlayerMute_Click">
-                        <Border x:Name="PlayerMuteBorder" Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="42" Height="38">
+                        <Border x:Name="PlayerMuteBorder" Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Width="42" Height="38">
                             <TextBlock x:Name="PlayerMuteIcon" Text="&#xE767;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                     </Button>
 
                     <!-- Save Video to Phone -->
                     <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,8" Click="PlayerSaveVideo_Click">
-                        <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="42" Height="36">
+                        <Border Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Width="42" Height="36">
                             <TextBlock Text="&#xE74E;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                     </Button>
@@ -897,34 +889,34 @@
                 <StackPanel x:Name="PlayerRightColB" Orientation="Vertical" VerticalAlignment="Bottom">
                     <!-- Prev / Next Clip -->
                     <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,6" Click="PlayerPrev_Click">
-                        <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="42" Height="34">
+                        <Border Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Width="42" Height="34">
                             <TextBlock Text="&#xE74A;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                     </Button>
 
                     <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,8" Click="PlayerNext_Click">
-                        <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="42" Height="34">
+                        <Border Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Width="42" Height="34">
                             <TextBlock Text="&#xE74B;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                     </Button>
 
                     <!-- See More Like This (Similar Clips) -->
                     <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,8" Click="PlayerSimilar_Click">
-                        <Border x:Name="PlayerSimilarBorder" Background="#AA000000" BorderBrush="#D61A33" BorderThickness="1" Width="42" Height="34">
+                        <Border x:Name="PlayerSimilarBorder" Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Width="42" Height="34">
                             <TextBlock Text="&#xE8AB;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                     </Button>
 
                     <!-- Copy Clip URL -->
                     <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,6" Click="PlayerCopyLink_Click">
-                        <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="42" Height="34">
+                        <Border Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Width="42" Height="34">
                             <TextBlock Text="&#xE8C8;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                     </Button>
 
                     <!-- Open on RedGIFs Web -->
                     <Button Background="Transparent" BorderThickness="0" Padding="0" Click="PlayerOpenWeb_Click">
-                        <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="42" Height="34">
+                        <Border Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Width="42" Height="34">
                             <TextBlock Text="&#xE72D;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                     </Button>
@@ -936,8 +928,8 @@
                 <Border.Background>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                         <GradientStop Color="#00000000" Offset="0" />
-                        <GradientStop Color="#CC000000" Offset="0.45" />
-                        <GradientStop Color="#F0000000" Offset="1" />
+                        <GradientStop Color="#55000000" Offset="0.5" />
+                        <GradientStop Color="#88000000" Offset="1" />
                     </LinearGradientBrush>
                 </Border.Background>
                 <StackPanel>
@@ -981,8 +973,8 @@
                         </Grid.ColumnDefinitions>
 
                         <Button Grid.Column="0" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,8,0" Click="PlayerPlayPause_Click">
-                            <Border Background="#D61A33" Width="34" Height="30">
-                                <TextBlock x:Name="PlayerPlayPauseIcon" Text="&#xE769;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Border Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Width="34" Height="30">
+                                <TextBlock x:Name="PlayerPlayPauseIcon" Text="&#xE769;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
                         </Button>
 
@@ -1312,7 +1304,7 @@
             <ProgressRing x:Name="ImgViewerProgress" Width="38" Height="38" IsActive="False" Foreground="#D61A33" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
 
             <!-- Top Bar -->
-            <Border VerticalAlignment="Top" Padding="10,10,10,14" Background="#CC000000">
+            <Border VerticalAlignment="Top" Padding="10,10,10,14" Background="#44000000">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -1323,28 +1315,28 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <Button Grid.Column="0" Background="Transparent" BorderThickness="0" Padding="0" Click="CloseImgViewer_Click">
-                        <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="36" Height="34">
+                        <Border Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Width="36" Height="34">
                             <TextBlock Text="&#xE72B;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                     </Button>
                     <TextBlock x:Name="ImgViewerCounterTxt" Grid.Column="1" Text="1 / 1" FontSize="12" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center" HorizontalAlignment="Center" />
                     <Button Grid.Column="2" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,6,0" Click="ToggleOrientation_Click">
-                        <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="36" Height="34">
+                        <Border Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Width="36" Height="34">
                             <TextBlock Text="&#xE7AD;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                     </Button>
                     <Button Grid.Column="3" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,6,0" Click="ImgViewerFav_Click">
-                        <Border x:Name="ImgViewerFavBorder" Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="36" Height="34">
+                        <Border x:Name="ImgViewerFavBorder" Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Width="36" Height="34">
                             <TextBlock x:Name="ImgViewerFavIcon" Text="&#xEB51;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                     </Button>
                     <Button Grid.Column="4" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,6,0" Click="ImgViewerSave_Click">
-                        <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="36" Height="34">
+                        <Border Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Width="36" Height="34">
                             <TextBlock Text="&#xE74E;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                     </Button>
                     <Button Grid.Column="5" Background="Transparent" BorderThickness="0" Padding="0" Click="ImgViewerOpenWeb_Click">
-                        <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="36" Height="34">
+                        <Border Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Width="36" Height="34">
                             <TextBlock Text="&#xE72D;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                     </Button>
@@ -1353,18 +1345,18 @@
 
             <!-- Prev / Next Gallery Arrows -->
             <Button x:Name="ImgViewerPrevBtn" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0" Background="Transparent" BorderThickness="0" Padding="0" Visibility="Collapsed" Click="ImgViewerPrev_Click">
-                <Border Background="#AA000000" BorderBrush="#44FFFFFF" BorderThickness="1" Width="40" Height="48">
+                <Border Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Width="40" Height="48">
                     <TextBlock Text="&#xE76B;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
             </Button>
             <Button x:Name="ImgViewerNextBtn" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" Background="Transparent" BorderThickness="0" Padding="0" Visibility="Collapsed" Click="ImgViewerNext_Click">
-                <Border Background="#AA000000" BorderBrush="#44FFFFFF" BorderThickness="1" Width="40" Height="48">
+                <Border Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Width="40" Height="48">
                     <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
             </Button>
 
             <!-- Bottom Creator & Caption Bar -->
-            <Border VerticalAlignment="Bottom" Padding="12,10,12,12" Background="#CC000000">
+            <Border VerticalAlignment="Bottom" Padding="12,10,12,12" Background="#44000000">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
