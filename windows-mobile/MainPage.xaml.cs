@@ -2836,7 +2836,7 @@ namespace RedViewW10M
             }
             ClosePlayer();
             _searchMediaType = "g";
-            await OpenTagSearchAsync(query);
+            await OpenSearchAsync(query);
             ShowToast("Similar to #" + query);
         }
 
