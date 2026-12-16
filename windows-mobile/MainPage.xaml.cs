@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using RedViewW10M.Models;
@@ -454,17 +455,35 @@ namespace RedViewW10M
             {
                 if (ApiInformation.IsTypePresent("Windows.UI.ViewManagement.StatusBar"))
                 {
-                    StatusBar sb = StatusBar.GetForCurrentView();
+                    Type sbType = Type.GetType("Windows.UI.ViewManagement.StatusBar, Windows, ContentType=WindowsRuntime");
+                    if (sbType == null) return;
+                    MethodInfo getView = sbType.GetRuntimeMethod("GetForCurrentView", new Type[0]);
+                    if (getView == null) return;
+                    object sb = getView.Invoke(null, null);
+                    if (sb == null) return;
                     if (hideForFullscreen)
                     {
-                        await sb.HideAsync();
+                        MethodInfo hideM = sbType.GetRuntimeMethod("HideAsync", new Type[0]);
+                        if (hideM != null)
+                        {
+                            IAsyncAction act = hideM.Invoke(sb, null) as IAsyncAction;
+                            if (act != null) await act;
+                        }
                     }
                     else
                     {
-                        sb.BackgroundColor = Colors.Black;
-                        sb.BackgroundOpacity = 1.0;
-                        sb.ForegroundColor = Colors.White;
-                        await sb.ShowAsync();
+                        PropertyInfo bgProp = sbType.GetRuntimeProperty("BackgroundColor");
+                        PropertyInfo opProp = sbType.GetRuntimeProperty("BackgroundOpacity");
+                        PropertyInfo fgProp = sbType.GetRuntimeProperty("ForegroundColor");
+                        if (bgProp != null) bgProp.SetValue(sb, Colors.Black);
+                        if (opProp != null) opProp.SetValue(sb, 1.0);
+                        if (fgProp != null) fgProp.SetValue(sb, Colors.White);
+                        MethodInfo showM = sbType.GetRuntimeMethod("ShowAsync", new Type[0]);
+                        if (showM != null)
+                        {
+                            IAsyncAction act = showM.Invoke(sb, null) as IAsyncAction;
+                            if (act != null) await act;
+                        }
                     }
                 }
             }
@@ -3065,7 +3084,7 @@ namespace RedViewW10M
                 if (dest == null) return;
 
                 ShowToast("Downloading video...");
-                StorageFile cached = await _api.TryGetCachedVideoAsync(item, _store.Data.Settings.Quality);
+                StorageFile cached = await _api.TryGetCachedVideoAsync(item, _store.Data.Settings.VideoQuality);
                 if (cached != null)
                 {
                     await cached.CopyAndReplaceAsync(dest);

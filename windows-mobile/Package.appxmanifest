@@ -8,7 +8,7 @@
   <Identity
     Name="RedView.Client.W10M"
     Publisher="CN=RedViewW10M"
-    Version="0.0.11.0" />
+    Version="0.0.11.1" />
 
   <mp:PhoneIdentity PhoneProductId="f4c912b3-78a4-4e21-9b56-c80123e4a912" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
