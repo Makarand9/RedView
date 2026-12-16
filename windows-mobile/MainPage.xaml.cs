@@ -9,7 +9,11 @@ using Windows.ApplicationModel.DataTransfer;
 using Windows.Security.Cryptography;
 using Windows.Security.Cryptography.Core;
 using Windows.Storage;
+using Windows.Storage.Pickers;
 using Windows.Storage.Streams;
+using Windows.Foundation.Metadata;
+using Windows.UI.Notifications;
+using Windows.Data.Xml.Dom;
 using Windows.System;
 using Windows.System.Display;
 using Windows.Foundation;
@@ -149,8 +153,24 @@ namespace RedViewW10M
         {
             if (_isInitialized) return;
             _isInitialized = true;
-            try { DisplayInformation.AutoRotationPreferences = DisplayOrientations.None; } catch { }
+            try
+            {
+                DisplayInformation di = DisplayInformation.GetForCurrentView();
+                DisplayInformation.AutoRotationPreferences = DisplayOrientations.None;
+                di.OrientationChanged += (s2, e2) =>
+                {
+                    var t = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
+                    {
+                        ApplyOrientationLayout();
+                        if (_isInitialized && (IsFeedPivot(_activePivot) || _contextMode != "None") && !_isPlayerOpen && _currentItems.Count > 0)
+                            RenderFeedItems();
+                    });
+                };
+            }
+            catch { }
             ApplyOrientationLayout();
+            var tSb = UpdateStatusBarAsync(false);
+            UpdateLiveTile();
 
             SystemNavigationManager.GetForCurrentView().BackRequested += OnBackRequested;
             try
@@ -386,7 +406,12 @@ namespace RedViewW10M
                 }
                 if (PlayerRightRail != null)
                 {
-                    PlayerRightRail.Margin = landscape ? new Thickness(0, 0, 8, 56) : new Thickness(0, 0, 8, 130);
+                    PlayerRightRail.Orientation = landscape ? Orientation.Horizontal : Orientation.Vertical;
+                    PlayerRightRail.Margin = landscape ? new Thickness(0, 0, 8, 62) : new Thickness(0, 0, 8, 124);
+                }
+                if (PlayerRightColA != null)
+                {
+                    PlayerRightColA.Margin = landscape ? new Thickness(0, 0, 6, 0) : new Thickness(0);
                 }
                 if (TopRotateIcon != null)
                 {
@@ -405,22 +430,14 @@ namespace RedViewW10M
                 if (IsLandscapeView() || _isManualLandscape)
                 {
                     _isManualLandscape = false;
-                    DisplayInformation.AutoRotationPreferences = DisplayOrientations.Portrait;
-                    var t = Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Low, async () =>
-                    {
-                        await Task.Delay(900);
-                        if (!_isManualLandscape)
-                        {
-                            try { DisplayInformation.AutoRotationPreferences = DisplayOrientations.None; } catch { }
-                        }
-                    });
-                    ShowToast("Portrait mode");
+                    DisplayInformation.AutoRotationPreferences = DisplayOrientations.None;
+                    ShowToast("Auto-rotate enabled");
                 }
                 else
                 {
                     _isManualLandscape = true;
                     DisplayInformation.AutoRotationPreferences = DisplayOrientations.Landscape | DisplayOrientations.LandscapeFlipped;
-                    ShowToast("Horizontal / Landscape mode");
+                    ShowToast("Locked Horizontal — tap again for Auto-Rotate");
                 }
                 ApplyOrientationLayout();
             }
@@ -428,6 +445,59 @@ namespace RedViewW10M
             {
                 ShowToast("Rotate device for horizontal mode");
             }
+        }
+
+
+        private async Task UpdateStatusBarAsync(bool hideForFullscreen)
+        {
+            try
+            {
+                if (ApiInformation.IsTypePresent("Windows.UI.ViewManagement.StatusBar"))
+                {
+                    StatusBar sb = StatusBar.GetForCurrentView();
+                    if (hideForFullscreen)
+                    {
+                        await sb.HideAsync();
+                    }
+                    else
+                    {
+                        sb.BackgroundColor = Colors.Black;
+                        sb.BackgroundOpacity = 1.0;
+                        sb.ForegroundColor = Colors.White;
+                        await sb.ShowAsync();
+                    }
+                }
+            }
+            catch { }
+        }
+
+        private void UpdateLiveTile()
+        {
+            try
+            {
+                TileUpdater updater = TileUpdateManager.CreateTileUpdaterForApplication();
+                updater.Clear();
+                if (_store == null || _store.Data == null || _store.Data.Settings == null || _store.Data.Settings.PrivacyShieldEnabled)
+                    return;
+
+                int savedCount = _store.Data.Favorites != null ? _store.Data.Favorites.Count : 0;
+                int followCount = _store.Data.Subscriptions != null ? _store.Data.Subscriptions.Count : 0;
+                string xmlStr = "<tile><visual>"
+                    + "<binding template='TileMedium' branding='name'>"
+                    + "<text hint-style='title'>" + savedCount + "</text>"
+                    + "<text hint-style='captionSubtle'>SAVED CLIPS</text>"
+                    + "<text hint-style='captionSubtle'>" + followCount + " FOLLOWING</text>"
+                    + "</binding>"
+                    + "<binding template='TileWide' branding='name'>"
+                    + "<text hint-style='subtitle'>REDVIEW METRO</text>"
+                    + "<text hint-style='captionSubtle'>" + savedCount + " Saved  •  " + followCount + " Following</text>"
+                    + "</binding>"
+                    + "</visual></tile>";
+                XmlDocument doc = new XmlDocument();
+                doc.LoadXml(xmlStr);
+                updater.Update(new TileNotification(doc));
+            }
+            catch { }
         }
 
         private static bool IsFeedPivot(string p)
@@ -508,6 +578,11 @@ namespace RedViewW10M
             BottomNavBorder.Background = _palette.SurfaceBrush;
             BottomNavBorder.BorderBrush = _palette.BorderBrush;
             BrandWordmarkTxt.Foreground = _palette.AccentBrush;
+            if (BrandMarkBorder != null) BrandMarkBorder.BorderBrush = _palette.AccentBrush;
+            if (PlayerSimilarBorder != null) PlayerSimilarBorder.BorderBrush = _palette.AccentBrush;
+            if (ImgViewerGalleryBadgeTxt != null) ImgViewerGalleryBadgeTxt.Foreground = _palette.AccentBrush;
+            UpdateContextSubTabHighlights();
+            UpdateCreatorMediaTabHighlights();
             BrandWordmarkSubTxt.Foreground = _palette.TextPrimaryBrush;
             SortCycleIcon.Foreground = _palette.AccentBrush;
             SortCycleTxt.Foreground = _palette.TextSecondaryBrush;
@@ -932,8 +1007,9 @@ namespace RedViewW10M
         {
             string ord = (_store.Data.Settings.SortOrder ?? "trending").ToLowerInvariant();
             bool isLatest = ord == "latest" || ord == "new";
+            bool isOldest = ord == "oldest" || ord == "old";
             bool isTop = ord == "best" || ord == "top" || ord == "top7" || ord == "top28";
-            bool isTrending = !isLatest && !isTop;
+            bool isTrending = !isLatest && !isTop && !isOldest;
 
             SolidColorBrush accent = _palette.AccentBrush;
             SolidColorBrush trans = new SolidColorBrush(Colors.Transparent);
@@ -946,6 +1022,8 @@ namespace RedViewW10M
             CreatorTabTrendingTxt.Foreground = isTrending ? activeTxt : dimTxt;
             CreatorTabTopBar.BorderBrush = isTop ? accent : trans;
             CreatorTabTopTxt.Foreground = isTop ? activeTxt : dimTxt;
+            CreatorTabOldestBar.BorderBrush = isOldest ? accent : trans;
+            CreatorTabOldestTxt.Foreground = isOldest ? activeTxt : dimTxt;
 
             bool isHot = ord == "hot";
             bool isNicheTrending = !isLatest && !isTop && !isHot;
@@ -957,6 +1035,8 @@ namespace RedViewW10M
             NicheTabTopTxt.Foreground = isTop ? activeTxt : dimTxt;
             NicheTabLatestBar.BorderBrush = isLatest ? accent : trans;
             NicheTabLatestTxt.Foreground = isLatest ? activeTxt : dimTxt;
+            NicheTabOldestBar.BorderBrush = isOldest ? accent : trans;
+            NicheTabOldestTxt.Foreground = isOldest ? activeTxt : dimTxt;
         }
 
         private void UpdateCreatorMediaTabHighlights()
@@ -1491,6 +1571,17 @@ namespace RedViewW10M
 
         private async void ContextBack_Click(object sender, RoutedEventArgs e)
         {
+            if (_contextMode == "Creator" && !string.IsNullOrEmpty(_creatorCollectionId))
+            {
+                _creatorCollectionId = "";
+                _creatorCollectionName = "";
+                _creatorMediaTab = "collections";
+                ContextTitleTxt.Text = "@" + _contextValue;
+                ContextSubTxt.Text = "CREATOR PROFILE";
+                UpdateCreatorMediaTabHighlights();
+                await LoadCreatorCollectionsUIAsync(_contextValue);
+                return;
+            }
             await ExitContextAndReloadAsync();
         }
 
@@ -2123,6 +2214,8 @@ namespace RedViewW10M
             PlayerRightRail.Visibility = Visibility.Visible;
             PlayerBottomBar.Visibility = Visibility.Visible;
             FullscreenOverlay.Visibility = Visibility.Visible;
+            ApplyOrientationLayout();
+            var tSbHide = UpdateStatusBarAsync(true);
 
             var t = PlayIndexAsync(startIndex);
         }
@@ -2163,6 +2256,7 @@ namespace RedViewW10M
             ReleaseActiveMedia();
             _isPlayerOpen = false;
             FullscreenOverlay.Visibility = Visibility.Collapsed;
+            var tSbShow = UpdateStatusBarAsync(false);
             TagsSheetOverlay.Visibility = Visibility.Collapsed;
 
             if (_store.Data.Settings.LayoutMode == "Fullscreen")
@@ -2847,6 +2941,7 @@ namespace RedViewW10M
             _imgViewerItems = new List<GifItem> { item };
             _imgViewerIndex = 0;
             ImageGalleryOverlay.Visibility = Visibility.Visible;
+            var tSbImgHide = UpdateStatusBarAsync(true);
             RenderImgViewerCurrent();
 
             if (!string.IsNullOrEmpty(item.GalleryId))
@@ -2906,6 +3001,7 @@ namespace RedViewW10M
         {
             ImageGalleryOverlay.Visibility = Visibility.Collapsed;
             ImgViewerImage.Source = null;
+            var tSbImgShow = UpdateStatusBarAsync(false);
         }
 
         private void CloseImgViewer_Click(object sender, RoutedEventArgs e) { CloseImgViewer(); }
@@ -2945,6 +3041,96 @@ namespace RedViewW10M
             if (string.IsNullOrWhiteSpace(u)) return;
             CloseImgViewer();
             await OpenCreatorAsync(u);
+        }
+
+
+        private async void PlayerSaveVideo_Click(object sender, RoutedEventArgs e)
+        {
+            if (_playerIndex < 0 || _playerIndex >= _playerItems.Count) return;
+            GifItem item = _playerItems[_playerIndex];
+            string url = !string.IsNullOrEmpty(item.HdUrl) ? item.HdUrl : item.SdUrl;
+            if (string.IsNullOrEmpty(url))
+            {
+                ShowToast("No downloadable video URL.");
+                return;
+            }
+            try
+            {
+                FileSavePicker picker = new FileSavePicker();
+                picker.SuggestedStartLocation = PickerLocationId.VideosLibrary;
+                string safeUser = string.IsNullOrEmpty(item.UserName) ? "redview" : item.UserName;
+                picker.SuggestedFileName = safeUser + "_" + item.Id;
+                picker.FileTypeChoices.Add("MP4 Video", new List<string> { ".mp4" });
+                StorageFile dest = await picker.PickSaveFileAsync();
+                if (dest == null) return;
+
+                ShowToast("Downloading video...");
+                StorageFile cached = await _api.TryGetCachedVideoAsync(item, _store.Data.Settings.Quality);
+                if (cached != null)
+                {
+                    await cached.CopyAndReplaceAsync(dest);
+                    ShowToast("Saved " + dest.Name);
+                    return;
+                }
+                using (System.Net.Http.HttpClient hc = new System.Net.Http.HttpClient())
+                {
+                    hc.DefaultRequestHeaders.TryAddWithoutValidation("Referer", "https://www.redgifs.com/");
+                    byte[] bytes = await hc.GetByteArrayAsync(url);
+                    await FileIO.WriteBytesAsync(dest, bytes);
+                }
+                ShowToast("Saved " + dest.Name);
+            }
+            catch (Exception ex)
+            {
+                ShowToast("Save failed: " + ex.Message);
+            }
+        }
+
+        private void ImgViewer_ManipulationCompleted(object sender, ManipulationCompletedRoutedEventArgs e)
+        {
+            if (ImageGalleryOverlay.Visibility != Visibility.Visible) return;
+            if (ImgViewerScroll != null && ImgViewerScroll.ZoomFactor > 1.08f) return;
+            double dx = e.Cumulative.Translation.X;
+            if (dx < -55 && _imgViewerIndex + 1 < _imgViewerItems.Count)
+            {
+                _imgViewerIndex++;
+                RenderImgViewerCurrent();
+            }
+            else if (dx > 55 && _imgViewerIndex > 0)
+            {
+                _imgViewerIndex--;
+                RenderImgViewerCurrent();
+            }
+        }
+
+        private async void ImgViewerSave_Click(object sender, RoutedEventArgs e)
+        {
+            if (_imgViewerIndex < 0 || _imgViewerIndex >= _imgViewerItems.Count) return;
+            GifItem cur = _imgViewerItems[_imgViewerIndex];
+            string url = !string.IsNullOrEmpty(cur.HdUrl) ? cur.HdUrl : (!string.IsNullOrEmpty(cur.PosterUrl) ? cur.PosterUrl : cur.ThumbnailUrl);
+            if (string.IsNullOrEmpty(url)) { ShowToast("No image URL."); return; }
+            try
+            {
+                FileSavePicker picker = new FileSavePicker();
+                picker.SuggestedStartLocation = PickerLocationId.PicturesLibrary;
+                string safeUser = string.IsNullOrEmpty(cur.UserName) ? "redview" : cur.UserName;
+                picker.SuggestedFileName = safeUser + "_" + cur.Id;
+                picker.FileTypeChoices.Add("JPEG Image", new List<string> { ".jpg" });
+                StorageFile dest = await picker.PickSaveFileAsync();
+                if (dest == null) return;
+                ShowToast("Saving image...");
+                using (System.Net.Http.HttpClient hc = new System.Net.Http.HttpClient())
+                {
+                    hc.DefaultRequestHeaders.TryAddWithoutValidation("Referer", "https://www.redgifs.com/");
+                    byte[] bytes = await hc.GetByteArrayAsync(url);
+                    await FileIO.WriteBytesAsync(dest, bytes);
+                }
+                ShowToast("Saved " + dest.Name);
+            }
+            catch (Exception ex)
+            {
+                ShowToast("Save failed: " + ex.Message);
+            }
         }
 
         private async void ImgViewerOpenWeb_Click(object sender, RoutedEventArgs e)

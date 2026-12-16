@@ -30,14 +30,19 @@
                         <TextBlock Text="&#xE700;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="#FFFFFF" VerticalAlignment="Center" />
                     </Button>
 
-                    <!-- Zune Split Play 4-Hue Micro Emblem + Uppercase Tracked Wordmark -->
+                    <!-- Metro Documentary Viewfinder Emblem + Uppercase Tracked Wordmark -->
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <StackPanel x:Name="BrandMarkBorder" Width="12" Margin="0,0,8,0" VerticalAlignment="Center">
-                            <Border Height="2" Background="#8C0C1F" Margin="0,0,0,1" />
-                            <Border Height="2" Background="#D61A33" Margin="0,0,2,1" />
-                            <Border Height="2" Background="#F8697B" Margin="0,0,4,1" />
-                            <Border Height="2" Background="#FF8FA0" Margin="0,0,6,0" />
-                        </StackPanel>
+                        <Border x:Name="BrandMarkBorder" Width="18" Height="16" BorderBrush="#D61A33" BorderThickness="1.5" Background="#000000" Margin="0,0,8,0" VerticalAlignment="Center" Padding="2,2">
+                            <Grid>
+                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left" Width="8">
+                                    <Border Height="1.5" Background="#8C0C1F" Margin="0,0,0,1" />
+                                    <Border Height="1.5" Background="#D61A33" Margin="0,0,1,1" />
+                                    <Border Height="1.5" Background="#F8697B" Margin="0,0,2,1" />
+                                    <Border Height="1.5" Background="#FF8FA0" Margin="0,0,3,0" />
+                                </StackPanel>
+                                <Border Width="3" Height="3" Background="#D61A33" HorizontalAlignment="Right" VerticalAlignment="Top" />
+                            </Grid>
+                        </Border>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock x:Name="BrandWordmarkTxt" Text="RED" FontSize="11" FontWeight="Bold" CharacterSpacing="160" Foreground="#D61A33" VerticalAlignment="Center" />
                             <TextBlock x:Name="BrandWordmarkSubTxt" Text="VIEW" FontSize="11" FontWeight="SemiBold" CharacterSpacing="160" Foreground="#FFFFFF" VerticalAlignment="Center" />
@@ -276,9 +281,14 @@
                                             <TextBlock x:Name="CreatorTabTrendingTxt" Text="TRENDING" FontSize="9" FontWeight="SemiBold" CharacterSpacing="60" Foreground="#7A7A86" />
                                         </Border>
                                     </Button>
-                                    <Button Background="Transparent" BorderThickness="0" Padding="0" Click="ContextSubTab_Click" Tag="best">
+                                    <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,14,0" Click="ContextSubTab_Click" Tag="best">
                                         <Border x:Name="CreatorTabTopBar" BorderBrush="Transparent" BorderThickness="0,0,0,2" Padding="2,3">
                                             <TextBlock x:Name="CreatorTabTopTxt" Text="TOP" FontSize="9" FontWeight="SemiBold" CharacterSpacing="60" Foreground="#7A7A86" />
+                                        </Border>
+                                    </Button>
+                                    <Button Background="Transparent" BorderThickness="0" Padding="0" Click="ContextSubTab_Click" Tag="oldest">
+                                        <Border x:Name="CreatorTabOldestBar" BorderBrush="Transparent" BorderThickness="0,0,0,2" Padding="2,3">
+                                            <TextBlock x:Name="CreatorTabOldestTxt" Text="OLDEST" FontSize="9" FontWeight="SemiBold" CharacterSpacing="60" Foreground="#7A7A86" />
                                         </Border>
                                     </Button>
                                 </StackPanel>
@@ -325,9 +335,14 @@
                                             <TextBlock x:Name="NicheTabTopTxt" Text="TOP" FontSize="10" FontWeight="SemiBold" CharacterSpacing="60" Foreground="#7A7A86" />
                                         </Border>
                                     </Button>
-                                    <Button Background="Transparent" BorderThickness="0" Padding="0" Click="ContextSubTab_Click" Tag="latest">
+                                    <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,14,0" Click="ContextSubTab_Click" Tag="latest">
                                         <Border x:Name="NicheTabLatestBar" BorderBrush="Transparent" BorderThickness="0,0,0,2" Padding="2,3">
                                             <TextBlock x:Name="NicheTabLatestTxt" Text="LATEST" FontSize="10" FontWeight="SemiBold" CharacterSpacing="60" Foreground="#7A7A86" />
+                                        </Border>
+                                    </Button>
+                                    <Button Background="Transparent" BorderThickness="0" Padding="0" Click="ContextSubTab_Click" Tag="oldest">
+                                        <Border x:Name="NicheTabOldestBar" BorderBrush="Transparent" BorderThickness="0,0,0,2" Padding="2,3">
+                                            <TextBlock x:Name="NicheTabOldestTxt" Text="OLDEST" FontSize="10" FontWeight="SemiBold" CharacterSpacing="60" Foreground="#7A7A86" />
                                         </Border>
                                     </Button>
                                 </StackPanel>
@@ -620,7 +635,7 @@
                         </Button>
                     </Grid>
 
-                    <TextBlock x:Name="SettingsStatusTxt" Text="RedView Metro for Windows 10 Mobile v0.0.10.1" FontSize="11" Foreground="#8C8C98" TextWrapping="Wrap" Margin="0,4,0,0" />
+                    <TextBlock x:Name="SettingsStatusTxt" Text="RedView Metro for Windows 10 Mobile v0.0.11.0" FontSize="11" Foreground="#8C8C98" TextWrapping="Wrap" Margin="0,4,0,0" />
                 </StackPanel>
             </ScrollViewer>
         </Grid>
@@ -843,66 +858,77 @@
                 </Grid>
             </Border>
 
-            <!-- 1:1 RedGIFs Right-Side Vertical Action Stack (Sharp Metro Tiles + Live Counts) -->
-            <StackPanel x:Name="PlayerRightRail" VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="0,0,8,130">
-                <!-- Heart / Like / Favorite + Count -->
-                <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,10" Click="PlayerFav_Click">
-                    <StackPanel HorizontalAlignment="Center">
-                        <Border x:Name="PlayerFavBorder" Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="44" Height="42">
-                            <TextBlock x:Name="PlayerFavIcon" Text="&#xEB51;" FontFamily="Segoe MDL2 Assets" FontSize="18" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <TextBlock x:Name="PlayerLikesCountTxt" Text="0" FontSize="10" FontWeight="SemiBold" Foreground="#FFFFFF" HorizontalAlignment="Center" Margin="0,2,0,0" />
-                    </StackPanel>
-                </Button>
+            <!-- Adaptive RedGIFs Right-Side Action Rail (1-col Portrait / compact 2-col Landscape) -->
+            <StackPanel x:Name="PlayerRightRail" Orientation="Vertical" VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="0,0,8,124">
+                <StackPanel x:Name="PlayerRightColA" Orientation="Vertical" VerticalAlignment="Bottom">
+                    <!-- Heart / Like / Favorite + Count -->
+                    <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,8" Click="PlayerFav_Click">
+                        <StackPanel HorizontalAlignment="Center">
+                            <Border x:Name="PlayerFavBorder" Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="42" Height="38">
+                                <TextBlock x:Name="PlayerFavIcon" Text="&#xEB51;" FontFamily="Segoe MDL2 Assets" FontSize="17" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <TextBlock x:Name="PlayerLikesCountTxt" Text="0" FontSize="9" FontWeight="SemiBold" Foreground="#FFFFFF" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                        </StackPanel>
+                    </Button>
 
-                <!-- Views Count -->
-                <StackPanel HorizontalAlignment="Center" Margin="0,0,0,10">
-                    <Border Background="#88000000" BorderBrush="#26FFFFFF" BorderThickness="1" Width="44" Height="36">
-                        <TextBlock Text="&#xE7B3;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="#DDDDDD" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
-                    <TextBlock x:Name="PlayerViewsCountTxt" Text="0" FontSize="10" Foreground="#DDDDDD" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                    <!-- Views Count -->
+                    <StackPanel HorizontalAlignment="Center" Margin="0,0,0,8">
+                        <Border Background="#88000000" BorderBrush="#26FFFFFF" BorderThickness="1" Width="42" Height="32">
+                            <TextBlock Text="&#xE7B3;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#DDDDDD" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <TextBlock x:Name="PlayerViewsCountTxt" Text="0" FontSize="9" Foreground="#DDDDDD" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                    </StackPanel>
+
+                    <!-- Sound / Mute -->
+                    <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,8" Click="PlayerMute_Click">
+                        <Border x:Name="PlayerMuteBorder" Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="42" Height="38">
+                            <TextBlock x:Name="PlayerMuteIcon" Text="&#xE767;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </Button>
+
+                    <!-- Save Video to Phone -->
+                    <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,8" Click="PlayerSaveVideo_Click">
+                        <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="42" Height="36">
+                            <TextBlock Text="&#xE74E;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </Button>
                 </StackPanel>
 
-                <!-- Sound / Mute -->
-                <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,10" Click="PlayerMute_Click">
-                    <Border x:Name="PlayerMuteBorder" Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="44" Height="42">
-                        <TextBlock x:Name="PlayerMuteIcon" Text="&#xE767;" FontFamily="Segoe MDL2 Assets" FontSize="17" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
-                </Button>
+                <StackPanel x:Name="PlayerRightColB" Orientation="Vertical" VerticalAlignment="Bottom">
+                    <!-- Prev / Next Clip -->
+                    <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,6" Click="PlayerPrev_Click">
+                        <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="42" Height="34">
+                            <TextBlock Text="&#xE74A;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </Button>
 
-                <!-- Prev / Next Clip -->
-                <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,6" Click="PlayerPrev_Click">
-                    <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="44" Height="36">
-                        <TextBlock Text="&#xE74A;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
-                </Button>
+                    <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,8" Click="PlayerNext_Click">
+                        <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="42" Height="34">
+                            <TextBlock Text="&#xE74B;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </Button>
 
-                <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,10" Click="PlayerNext_Click">
-                    <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="44" Height="36">
-                        <TextBlock Text="&#xE74B;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
-                </Button>
+                    <!-- See More Like This (Similar Clips) -->
+                    <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,8" Click="PlayerSimilar_Click">
+                        <Border x:Name="PlayerSimilarBorder" Background="#AA000000" BorderBrush="#D61A33" BorderThickness="1" Width="42" Height="34">
+                            <TextBlock Text="&#xE8AB;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </Button>
 
-                <!-- Copy Clip URL -->
-                <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,8" Click="PlayerCopyLink_Click">
-                    <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="44" Height="38">
-                        <TextBlock Text="&#xE8C8;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
-                </Button>
+                    <!-- Copy Clip URL -->
+                    <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,6" Click="PlayerCopyLink_Click">
+                        <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="42" Height="34">
+                            <TextBlock Text="&#xE8C8;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </Button>
 
-                <!-- See More Like This (Similar Clips) -->
-                <Button Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,8" Click="PlayerSimilar_Click">
-                    <Border Background="#AA000000" BorderBrush="#D61A33" BorderThickness="1" Width="44" Height="36">
-                        <TextBlock Text="&#xE8AB;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
-                </Button>
-
-                <!-- Open on RedGIFs Web -->
-                <Button Background="Transparent" BorderThickness="0" Padding="0" Click="PlayerOpenWeb_Click">
-                    <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="44" Height="38">
-                        <TextBlock Text="&#xE72D;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
-                </Button>
+                    <!-- Open on RedGIFs Web -->
+                    <Button Background="Transparent" BorderThickness="0" Padding="0" Click="PlayerOpenWeb_Click">
+                        <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="42" Height="34">
+                            <TextBlock Text="&#xE72D;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </Button>
+                </StackPanel>
             </StackPanel>
 
             <!-- 1:1 RedGIFs Bottom Overlay: Gradient Scrim + Creator + Description + Inline Tags + Scrub Bar -->
@@ -1275,7 +1301,8 @@
 
 
         <!-- FULLSCREEN PINCH-ZOOM IMAGE & MULTI-IMAGE GALLERY VIEWER -->
-        <Grid x:Name="ImageGalleryOverlay" Grid.RowSpan="3" Background="#000000" Visibility="Collapsed">
+        <Grid x:Name="ImageGalleryOverlay" Grid.RowSpan="3" Background="#000000" Visibility="Collapsed"
+              ManipulationMode="TranslateX" ManipulationCompleted="ImgViewer_ManipulationCompleted">
             <ScrollViewer x:Name="ImgViewerScroll" ZoomMode="Enabled" MinZoomFactor="1.0" MaxZoomFactor="4.0"
                           HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"
                           HorizontalScrollMode="Auto" VerticalScrollMode="Auto">
@@ -1290,6 +1317,7 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
@@ -1310,7 +1338,12 @@
                             <TextBlock x:Name="ImgViewerFavIcon" Text="&#xEB51;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                     </Button>
-                    <Button Grid.Column="4" Background="Transparent" BorderThickness="0" Padding="0" Click="ImgViewerOpenWeb_Click">
+                    <Button Grid.Column="4" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,6,0" Click="ImgViewerSave_Click">
+                        <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="36" Height="34">
+                            <TextBlock Text="&#xE74E;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </Button>
+                    <Button Grid.Column="5" Background="Transparent" BorderThickness="0" Padding="0" Click="ImgViewerOpenWeb_Click">
                         <Border Background="#AA000000" BorderBrush="#33FFFFFF" BorderThickness="1" Width="36" Height="34">
                             <TextBlock Text="&#xE72D;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
